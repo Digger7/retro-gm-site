@@ -191,6 +191,7 @@
   /* ---------- страница игры ---------- */
 
   function showGame(id) {
+    if (pseudoFs) setPseudoFs(false);
     $('#view-home').hidden = true;
     $('#view-game').hidden = false;
     window.scrollTo({ top: 0 });
@@ -242,6 +243,7 @@
   }
 
   function showHome() {
+    if (pseudoFs) setPseudoFs(false);
     $('#view-game').hidden = true;
     $('#view-home').hidden = false;
     $('#game-iframe').removeAttribute('src'); // остановить игру и её звук
@@ -302,21 +304,51 @@
   // Разворот на весь экран — отдельная кнопка ⛶ в левом верхнем углу экрана игры
   // (геймпад может нажать её, когда фокус на сайте; внутри игры контроллер
   // принадлежит игре) или Start на геймпаде при фокусе на сайте.
+  // На iPhone/iPad Safari у обычных элементов нет requestFullscreen —
+  // для них есть полноэкранный CSS-режим (класс pseudo-fs поверх страницы).
   const fsBtn = $('#fs-btn');
+  const frame = $('#game-frame');
+  let pseudoFs = false;
+  const fsOn = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement || pseudoFs);
+  const setPseudoFs = (on) => {
+    pseudoFs = on;
+    frame.classList.toggle('pseudo-fs', on);
+    document.documentElement.classList.toggle('fs-locked', on);
+    syncFsBtn();
+  };
   const syncFsBtn = () => {
-    const on = Boolean(document.fullscreenElement);
-    fsBtn.title = on ? 'Выйти из полного экрана (ESC)' : 'На весь экран';
+    const on = fsOn();
+    fsBtn.textContent = on ? '✕' : '⛶';
+    fsBtn.title = on ? 'Выйти из полного экрана' : 'На весь экран';
     fsBtn.setAttribute('aria-label', on ? 'Выйти из полного экрана' : 'Развернуть на весь экран');
   };
+  const exitFs = () => {
+    if (pseudoFs) { setPseudoFs(false); return; }
+    if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+  };
   fsBtn.addEventListener('click', () => {
-    const frame = $('#game-frame');
-    if (document.fullscreenElement) {
-      document.exitFullscreen();
-    } else if (frame.requestFullscreen) {
-      frame.requestFullscreen();
+    if (fsOn()) { exitFs(); return; }
+    const req = frame.requestFullscreen || frame.webkitRequestFullscreen;
+    if (!req) { setPseudoFs(true); return; }
+    try {
+      const p = req.call(frame);
+      if (p && typeof p.catch === 'function') p.catch(() => setPseudoFs(true));
+    } catch {
+      setPseudoFs(true);
     }
   });
-  document.addEventListener('fullscreenchange', syncFsBtn);
+  const onFsChange = () => {
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      if (pseudoFs) { pseudoFs = false; frame.classList.remove('pseudo-fs'); document.documentElement.classList.remove('fs-locked'); }
+    }
+    syncFsBtn();
+  };
+  document.addEventListener('fullscreenchange', onFsChange);
+  document.addEventListener('webkitfullscreenchange', onFsChange);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && pseudoFs) { e.preventDefault(); setPseudoFs(false); }
+  });
   syncFsBtn();
 
   // Клавиатура внутри iframe: по умолчанию фокус остаётся на родительской

@@ -2,21 +2,35 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="icon" href="data:,">
 <title>ЛУНА-48</title>
 <style>
   html,body{margin:0;height:100%;background:#000;overflow:hidden}
-  .wrap{position:relative;width:100%;height:100%}
+  body{display:flex;align-items:center;justify-content:center}
+  .wrap{position:relative;width:min(100vw,133.333vh);height:min(75vw,100vh)}
   canvas{display:block;width:100%;height:100%;background:#000;
     image-rendering:pixelated;image-rendering:crisp-edges;cursor:none;touch-action:none}
   .scan{position:absolute;inset:0;pointer-events:none;
     background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px)}
+  /* экранная кнопка паузы для телефона */
+  .tc{display:none;position:fixed;inset:0;z-index:30;pointer-events:none;
+    font-family:monospace;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  html.tc-on .tc{display:block}
+  .tc button{pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent;
+    position:absolute;top:10px;right:10px;width:42px;height:42px;display:flex;
+    align-items:center;justify-content:center;padding:0;margin:0;border-radius:10px;
+    border:2px solid rgba(0,255,255,.6);background:rgba(0,0,0,.4);color:#00ffff;
+    font:bold 13px/1 monospace;letter-spacing:-1px;opacity:.7;box-shadow:0 2px 10px rgba(0,0,0,.5)}
 </style>
 </head>
 <body>
 <div class="wrap">
   <canvas id="c" width="256" height="192"></canvas>
   <div class="scan"></div>
+</div>
+<div class="tc" id="tc" aria-label="Сенсорное управление">
+  <button type="button" data-tc="pause" aria-label="Пауза">II</button>
 </div>
 <script>
 'use strict';
@@ -302,6 +316,13 @@ function pollGamepad(){
   gpPrev=cur;
 }
 
+/* ---------- сенсорный режим ---------- */
+const IS_TOUCH=(()=>{
+  const q=/[?&]touch=(1|0)/.exec(location.search);
+  if(q)return q[1]==='1';
+  return (window.matchMedia&&matchMedia('(pointer: coarse)').matches)||
+    (navigator.maxTouchPoints||0)>0;
+})();
 function touchZone(e){
   const r=cv.getBoundingClientRect();
   const x=(e.clientX-r.left)/r.width;
@@ -319,6 +340,17 @@ cv.addEventListener('pointermove',e=>{
 const dropTouch=e=>touches.delete(e.pointerId);
 cv.addEventListener('pointerup',dropTouch);
 cv.addEventListener('pointercancel',dropTouch);
+if(IS_TOUCH){
+  document.documentElement.classList.add('tc-on');
+  const pb=document.querySelector('#tc button[data-tc="pause"]');
+  if(pb){
+    pb.addEventListener('pointerdown',e=>{
+      e.preventDefault();
+      if(state==='play'){ paused=!paused; engine(false); }
+    });
+    pb.addEventListener('contextmenu',e=>e.preventDefault());
+  }
+}
 
 /* ---------- шаг симуляции ---------- */
 function step(dt){
@@ -504,10 +536,15 @@ function drawTitle(t){
   cx.fillStyle='rgba(0,0,0,0.62)';cx.fillRect(10,80,W-20,88);
   txt('САДИ МОДУЛЬ НА ПЛОЩАДКУ',W/2,86,'#FFFF00','','center');
   txt('ТОПЛИВО КОНЧИТСЯ — ГРАВИТАЦИЯ НЕТ',W/2,98,'#FF00FF','','center');
-  txt('КЛАВИАТУРА: ← → ПОВОРОТ  ↑/ПРОБЕЛ ТЯГА',W/2,110,'#00FF00','','center');
-  txt('ГЕЙМПАД: СТИК/D-PAD ПОВОРОТ  A ТЯГА',W/2,122,'#00FF00','','center');
+  if(IS_TOUCH){
+    txt('КРАЯ ЭКРАНА — ПОВОРОТ  ЦЕНТР — ТЯГА',W/2,110,'#00FF00','','center');
+    txt('КЛАВИАТУРА: ← → ПОВОРОТ  ↑/ПРОБЕЛ ТЯГА',W/2,122,'#00FF00','','center');
+  }else{
+    txt('КЛАВИАТУРА: ← → ПОВОРОТ  ↑/ПРОБЕЛ ТЯГА',W/2,110,'#00FF00','','center');
+    txt('ГЕЙМПАД: СТИК/D-PAD ПОВОРОТ  A ТЯГА',W/2,122,'#00FF00','','center');
+  }
   txt('РЕКОРД: '+fmt(hi),W/2,140,'#FF00FF','','center');
-  if(Math.floor(t*2)%2) txt('ПРОБЕЛ / КЛИК / A / START — СТАРТ',W/2,158,'#FFFFFF','b','center');
+  if(Math.floor(t*2)%2) txt(IS_TOUCH?'КАСАНИЕ ЭКРАНА — СТАРТ':'ПРОБЕЛ / КЛИК / A / START — СТАРТ',W/2,158,'#FFFFFF','b','center');
 }
 
 function drawOverlay(t){
@@ -524,7 +561,7 @@ function drawOverlay(t){
     cx.fillRect(0,HUD,W,H-HUD);
     cx.fillStyle='#000';cx.fillRect(36,72,W-72,38);
     txt('ПАУЗА',W/2,80,'#00FFFF','b','center');
-    txt('P / START — ПРОДОЛЖИТЬ',W/2,98,'#FFFFFF','','center');
+    txt(IS_TOUCH?'II — ПРОДОЛЖИТЬ':'P / START — ПРОДОЛЖИТЬ',W/2,98,'#FFFFFF','','center');
   }
   if(state==='over'){
     cx.fillStyle='rgba(0,0,0,0.75)';
@@ -534,7 +571,7 @@ function drawOverlay(t){
     txt('СЧЁТ: '+fmt(score),W/2,80,'#FFFF00','','center');
     txt('РЕКОРД: '+fmt(hi),W/2,94,'#FF00FF','','center');
     if(score>=hi&&score>0) txt('НОВЫЙ РЕКОРД!',W/2,110,'#00FF00','b','center');
-    if(Math.floor(t*2)%2) txt('ПРОБЕЛ / A / START — ЕЩЁ РАЗ',W/2,134,'#FFFFFF','','center');
+    if(Math.floor(t*2)%2) txt(IS_TOUCH?'КАСАНИЕ ЭКРАНА — ЕЩЁ РАЗ':'ПРОБЕЛ / A / START — ЕЩЁ РАЗ',W/2,134,'#FFFFFF','','center');
   }
 }
 
@@ -597,6 +634,10 @@ function frame(ms){
   render(t);
   requestAnimationFrame(frame);
 }
+window.__test = {
+  state: () => ({ state, paused, level, lives, score,
+    ship: { x: ship.x, y: ship.y, ang: ship.ang, vx: ship.vx, vy: ship.vy, fuel: ship.fuel } }),
+};
 requestAnimationFrame(frame);
 </script>
 </body>

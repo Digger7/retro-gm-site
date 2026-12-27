@@ -86,6 +86,42 @@ cv.addEventListener('touchstart', e => {
   e.preventDefault();
 }, { passive: false });
 
+/* ── сенсорное управление (телефоны/планшеты) ────────────────── */
+const IS_TOUCH = (() => {
+  const q = /[?&]touch=(1|0)/.exec(location.search);
+  if (q) return q[1] === '1';
+  return (window.matchMedia && matchMedia('(pointer: coarse)').matches) ||
+    (navigator.maxTouchPoints || 0) > 0;
+})();
+const tc = { left: false, right: false, jump: false, fire: false };
+let tcStart = false;                               // нажатие кнопки на титуле/финале
+if (IS_TOUCH) {
+  document.documentElement.classList.add('tc-on');
+  const layer = document.getElementById('tc');
+  if (layer) {
+    for (const btn of layer.querySelectorAll('button[data-tc]')) {
+      const name = btn.dataset.tc;
+      const press = e => {
+        e.preventDefault();
+        if (name === 'pause') { togglePause(); return; }
+        try { btn.setPointerCapture(e.pointerId); } catch (err) {}
+        tc[name] = true; btn.classList.add('on');
+        tcStart = true;
+        unlockAudio();
+      };
+      const release = () => {
+        if (name === 'pause') return;
+        tc[name] = false; btn.classList.remove('on');
+      };
+      btn.addEventListener('pointerdown', press);
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointercancel', release);
+      btn.addEventListener('lostpointercapture', release);
+      btn.addEventListener('contextmenu', e => e.preventDefault());
+    }
+  }
+}
+
 /* ── звук: WebAudio-чиптюн ───────────────────────────────────── */
 let AC = null, musicGain = null, sfxGain = null;
 let musicOn = true, musicTimer = null;
@@ -804,13 +840,13 @@ function updateHero(dt) {
   const h = game.hero;
   const gp = gpState();
   let mx = 0;
-  if (keyDown('ArrowLeft', 'KeyA')) mx -= 1;
-  if (keyDown('ArrowRight', 'KeyD')) mx += 1;
+  if (keyDown('ArrowLeft', 'KeyA') || tc.left) mx -= 1;
+  if (keyDown('ArrowRight', 'KeyD') || tc.right) mx += 1;
   if (gp.mx) mx = gp.mx;
   if (mx !== 0) h.dir = mx > 0 ? 1 : -1;
   h.vx = mx * RUN;
 
-  const jumpNow = keyDown('ArrowUp', 'KeyW', 'Space') || gp.jump;
+  const jumpNow = keyDown('ArrowUp', 'KeyW', 'Space') || gp.jump || tc.jump;
   if (jumpNow && !gpJumpPrev && h.onGround) { h.vy = -JUMP_V; sfxJump(); }
   gpJumpPrev = jumpNow;
 
@@ -822,7 +858,7 @@ function updateHero(dt) {
 
   /* выстрел */
   const fireMouse = mousePressed;
-  const fireNow = fireMouse || keyDown('KeyF') || gp.fire;
+  const fireNow = fireMouse || keyDown('KeyF') || gp.fire || tc.fire;
   if (fireNow && h.cool <= 0) { shoot(fireMouse); h.cool = SHOT_CD; }
   mousePressed = false;
 
@@ -1279,7 +1315,7 @@ function drawTitle(dt) {
     const wy = 90 + Math.cos(titleT * 1.7 + i * 2.1) * 26;
     drawWitch({ x: wx, y: wy, dir: 1, fuse: 0 }, titleT);
   }
-  if (((titleT * 2) | 0) % 2 === 0) drawTextCentered('КЛИК / ПРОБЕЛ / A / START — НАЧАТЬ', 150, P.yel, 1);
+  if (((titleT * 2) | 0) % 2 === 0) drawTextCentered(IS_TOUCH ? 'КАСАНИЕ ЭКРАНА — НАЧАТЬ' : 'КЛИК / ПРОБЕЛ / A / START — НАЧАТЬ', 150, P.yel, 1);
   drawTextCentered('8 УРОВНЕЙ  8 БОССОВ  ВЕДЬМЫ И ПОДАРКИ', 164, P.lgrey, 1);
   if (game.hiScore > 0) drawTextCentered('РЕКОРД: ' + game.hiScore, 176, P.cyan, 1);
   /* рамка Spectrum */
@@ -1355,7 +1391,7 @@ function drawGame() {
     cx.fillStyle = '#000';
     cx.fillRect(36, 70, W - 72, 42);
     drawTextCentered('ПАУЗА', 80, P.white, 2);
-    drawTextCentered('P / START — ПРОДОЛЖИТЬ', 100, P.lgrey, 1);
+    drawTextCentered(IS_TOUCH ? 'II — ПРОДОЛЖИТЬ' : 'P / START — ПРОДОЛЖИТЬ', 100, P.lgrey, 1);
   }
   /* переход между комнатами: затемнение */
   if (game.state === 'transition' && game.transition) {
@@ -1376,7 +1412,7 @@ function drawGameOver() {
   cx.fillRect(0, PY, W, H - PY);
   drawTextCentered('ИГРА ОКОНЧЕНА', 60, P.red, 2);
   drawTextCentered('ОЧКИ: ' + game.score, 90, P.yel, 1);
-  if (((game.t * 2) | 0) % 2 === 0) drawTextCentered('КЛИК / ПРОБЕЛ / A / START — ЗАНОВО', 120, P.white, 1);
+  if (((game.t * 2) | 0) % 2 === 0) drawTextCentered(IS_TOUCH ? 'КАСАНИЕ ЭКРАНА — ЗАНОВО' : 'КЛИК / ПРОБЕЛ / A / START — ЗАНОВО', 120, P.white, 1);
 }
 function drawVictory() {
   cx.fillStyle = P.black; cx.fillRect(0, 0, W, H);
@@ -1397,7 +1433,7 @@ function drawVictory() {
   drawTextCentered('ДЕД МОРОЗ СПАС ПРАЗДНИК!', 70, P.white, 1);
   drawTextCentered('ОЧКИ: ' + game.score, 100, P.yel, 1);
   drawTextCentered('РЕКОРД: ' + game.hiScore, 114, P.cyan, 1);
-  if (((game.t * 2) | 0) % 2 === 0) drawTextCentered('КЛИК / ПРОБЕЛ / A / START — ЗАНОВО', 150, P.white, 1);
+  if (((game.t * 2) | 0) % 2 === 0) drawTextCentered(IS_TOUCH ? 'КАСАНИЕ ЭКРАНА — ЗАНОВО' : 'КЛИК / ПРОБЕЛ / A / START — ЗАНОВО', 150, P.white, 1);
   cx.fillStyle = BORDER_COLORS[7];
   cx.fillRect(0, 0, W, 3); cx.fillRect(0, H - 3, W, 3);
   cx.fillRect(0, 0, 3, H); cx.fillRect(W - 3, 0, 3, H);
@@ -1413,7 +1449,7 @@ function frame(ts) {
   const gp = gpState();
   const gpStartNow = gp.start && !gpStartPrev;
   const gpAStartNow = gp.jump && !gpStartAPrev;   // A — как Пробел/клик на экранах старта
-  const startNow = (mousePressed || keyDown('Space', 'Enter') || gpStartNow || gpAStartNow);
+  const startNow = (mousePressed || tcStart || keyDown('Space', 'Enter') || gpStartNow || gpAStartNow);
 
   if (game.state === 'title') {
     if (startNow) {
@@ -1452,6 +1488,7 @@ function frame(ts) {
   }
   gpStartPrev = gp.start;
   gpStartAPrev = gp.jump;
+  tcStart = false;
   requestAnimationFrame(frame);
 }
 
@@ -1476,8 +1513,11 @@ function togglePause() {
 /* ── масштабирование ─────────────────────────────────────────── */
 function resize() {
   const aw = window.innerWidth || W, ah = window.innerHeight || H;
-  let scale = Math.min(aw / W, ah / H);
-  if (scale >= 1) scale = Math.max(1, Math.floor(scale));
+  const portrait = ah >= aw;
+  /* на телефоне в портретной ориентации оставляем полосу под кнопки */
+  const reserve = (IS_TOUCH && portrait) ? Math.min(110, Math.round(ah * 0.22)) : 0;
+  document.body.style.paddingBottom = reserve ? reserve + 'px' : '';
+  const scale = Math.max(0.25, Math.min(aw / W, (ah - reserve) / H));
   const cw = Math.round(W * scale), ch = Math.round(H * scale);
   cv.style.width = cw + 'px';
   cv.style.height = ch + 'px';

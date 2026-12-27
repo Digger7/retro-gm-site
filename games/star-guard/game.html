@@ -2,21 +2,35 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="icon" href="data:,">
 <title>ЗВЁЗДНЫЙ ДОЗОР</title>
 <style>
   html,body{margin:0;height:100%;background:#000;overflow:hidden}
   .wrap{position:relative;width:100%;height:100%}
-  canvas{display:block;width:100%;height:100%;background:#000;
+  canvas{display:block;width:100%;height:100%;background:#000;touch-action:none;
     image-rendering:pixelated;image-rendering:crisp-edges;cursor:none}
   .scan{position:absolute;inset:0;pointer-events:none;
     background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px)}
+  /* экранная кнопка паузы для телефона */
+  .tc{display:none;position:fixed;inset:0;z-index:30;pointer-events:none;
+    font-family:monospace;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  html.tc-on .tc{display:block}
+  .tc button{pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent;
+    display:flex;align-items:center;justify-content:center;padding:0;margin:0;
+    border-radius:10px;border:2px solid rgba(0,255,255,.6);background:rgba(0,0,0,.4);
+    color:#00ffff;font:bold 13px/1 monospace;letter-spacing:-1px;opacity:.7;
+    box-shadow:0 2px 10px rgba(0,0,0,.5)}
+  .tc button[data-tc="pause"]{position:absolute;top:10px;right:10px;width:42px;height:42px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <canvas id="c" width="224" height="256"></canvas>
   <div class="scan"></div>
+</div>
+<div class="tc" id="tc" aria-label="Сенсорное управление">
+  <button type="button" data-tc="pause" aria-label="Пауза">II</button>
 </div>
 <script>
 'use strict';
@@ -160,7 +174,7 @@ function update(dt){
   if(dir){player.x+=dir*95*dt;mouseActive=false;}
   else if(mouseActive&&mouseX!=null)player.x+=(mouseX-player.x)*Math.min(1,dt*12);
   player.x=clamp(player.x,8,W-8);
-  if(keys.Space||gp.fire)fire();
+  if(keys.Space||gp.fire||touchFire)fire();
 
   // пульсы игрока
   for(let i=pBullets.length-1;i>=0;i--){
@@ -268,16 +282,25 @@ function drawTitle(){
     cx.fillStyle=cols[((i+off)%7+7)%7];
     cx.fillRect(0,i*24,W,24);
   }
-  cx.fillStyle='#000';cx.fillRect(16,64,W-32,110);
+  const narrow=W<200;
+  cx.fillStyle='#000';cx.fillRect(narrow?8:16,64,W-(narrow?16:32),110);
   cx.textAlign='center';cx.textBaseline='top';
   cx.fillStyle='#fff';cx.font='bold 15px monospace';
   cx.fillText('ЗВЁЗДНЫЙ',W/2,74);
   cx.fillText('ДОЗОР',W/2,92);
   cx.font='8px monospace';
-  cx.fillStyle='#00FFFF';cx.fillText('КОСМИЧЕСКАЯ АРКАДА · RETRO',W/2,114);
-  cx.fillStyle='#FFFF00';cx.fillText('3 ЖИЗНИ · БОНУСЫ: ТРОЙНОЙ/СКОРОСТРЕЛ',W/2,128);
-  cx.fillStyle=(Math.floor(t*2)%2)?'#FF00FF':'#000';
-  cx.fillText('ПРОБЕЛ / КЛИК / A / START — СТАРТ',W/2,150);
+  if(narrow){
+    cx.fillStyle='#00FFFF';cx.fillText('КОСМИЧЕСКАЯ АРКАДА',W/2,114);
+    cx.fillStyle='#FFFF00';cx.fillText('3 ЖИЗНИ · БОНУСЫ',W/2,126);
+    cx.fillText('ТРОЙНОЙ / СКОРОСТРЕЛ',W/2,138);
+    cx.fillStyle=(Math.floor(t*2)%2)?'#FF00FF':'#000';
+    cx.fillText(IS_TOUCH?'КАСАНИЕ — СТАРТ':'ПРОБЕЛ / КЛИК — СТАРТ',W/2,154);
+  }else{
+    cx.fillStyle='#00FFFF';cx.fillText('КОСМИЧЕСКАЯ АРКАДА · RETRO',W/2,114);
+    cx.fillStyle='#FFFF00';cx.fillText('3 ЖИЗНИ · БОНУСЫ: ТРОЙНОЙ/СКОРОСТРЕЛ',W/2,128);
+    cx.fillStyle=(Math.floor(t*2)%2)?'#FF00FF':'#000';
+    cx.fillText(IS_TOUCH?'КАСАНИЕ ЭКРАНА — СТАРТ':'ПРОБЕЛ / КЛИК / A / START — СТАРТ',W/2,150);
+  }
   cx.textAlign='left';
 }
 function draw(){
@@ -327,13 +350,15 @@ function draw(){
 
   cx.textAlign='center';cx.textBaseline='top';
   if(state==='over'){
-    cx.fillStyle='#000';cx.fillRect(30,80,W-60,80);
+    const narrow=W<200;
+    cx.fillStyle='#000';cx.fillRect(narrow?12:30,80,W-(narrow?24:60),80);
     cx.fillStyle='#FF0000';cx.font='bold 14px monospace';cx.fillText('БАЗА ПАЛА',W/2,90);
     cx.fillStyle='#fff';cx.font='8px monospace';cx.fillText('СЧЁТ: '+score,W/2,112);
-    cx.fillStyle=(Math.floor(t*2)%2)?'#FFFF00':'#000';cx.fillText('ПРОБЕЛ / A / START — МЕНЮ',W/2,132);
+    cx.fillStyle=(Math.floor(t*2)%2)?'#FFFF00':'#000';
+    cx.fillText(IS_TOUCH?'КАСАНИЕ — МЕНЮ':(narrow?'ПРОБЕЛ — МЕНЮ':'ПРОБЕЛ / A / START — МЕНЮ'),W/2,132);
   }else if(paused){
     cx.fillStyle='#000';cx.fillRect(W/2-56,100,112,28);
-    cx.fillStyle='#00FFFF';cx.font='8px monospace';cx.fillText('ПАУЗА · P / START',W/2,110);
+    cx.fillStyle='#00FFFF';cx.font='8px monospace';cx.fillText(IS_TOUCH?'ПАУЗА · II':'ПАУЗА · P / START',W/2,110);
   }
   cx.textAlign='left';
 }
@@ -370,17 +395,42 @@ cv.addEventListener('mousemove',e=>{
   mouseX=(e.clientX-r.left)/r.width*W;
 });
 cv.addEventListener('mousedown',()=>start());
+/* касания: палец ведёт корабль и держит огонь */
+let touchFire=false;
 cv.addEventListener('touchstart',e=>{
   e.preventDefault();
   const r=cv.getBoundingClientRect(),tt=e.touches[0];
   mouseX=(tt.clientX-r.left)/r.width*W;mouseActive=true;
+  touchFire=true;
   start();
 },{passive:false});
 cv.addEventListener('touchmove',e=>{
   e.preventDefault();
   const r=cv.getBoundingClientRect(),tt=e.touches[0];
   mouseX=(tt.clientX-r.left)/r.width*W;mouseActive=true;
+  touchFire=true;
 },{passive:false});
+cv.addEventListener('touchend',e=>{if(!e.touches.length)touchFire=false;},{passive:false});
+cv.addEventListener('touchcancel',()=>{touchFire=false;});
+
+/* ── сенсорные кнопки ────────────────────────────────────────── */
+const IS_TOUCH=(()=>{
+  const q=/[?&]touch=(1|0)/.exec(location.search);
+  if(q)return q[1]==='1';
+  return (window.matchMedia&&matchMedia('(pointer: coarse)').matches)||
+    (navigator.maxTouchPoints||0)>0;
+})();
+if(IS_TOUCH){
+  document.documentElement.classList.add('tc-on');
+  const btn=document.querySelector('#tc button[data-tc="pause"]');
+  if(btn){
+    btn.addEventListener('pointerdown',e=>{
+      e.preventDefault();
+      if(state==='play')paused=!paused;
+    });
+    btn.addEventListener('contextmenu',e=>e.preventDefault());
+  }
+}
 addEventListener('resize',resize);
 
 /* ---------- геймпад ---------- */
@@ -417,6 +467,11 @@ function frame(now){
   update(dt);draw();
   requestAnimationFrame(frame);
 }
+window.__test = {
+  state: () => ({ state, paused, score, lives, wave,
+    playerX: player.x, playerY: player.y, shots: pBullets.length,
+    enemies: enemies.length, W }),
+};
 resize();
 requestAnimationFrame(frame);
 </script>

@@ -36,8 +36,20 @@ const hcx = hud.getContext('2d');
 cv.width = W; cv.height = H; hud.width = W; hud.height = H;
 
 let SCALE = 2;
+/* сенсорный режим: экранные кнопки вместо клавиатуры */
+const IS_TOUCH = (() => {
+  const q = /[?&]touch=(1|0)/.exec(location.search);
+  if (q) return q[1] === '1';
+  return (window.matchMedia && matchMedia('(pointer: coarse)').matches) ||
+    (navigator.maxTouchPoints || 0) > 0;
+})();
 function fit() {
-  const s = Math.max(1, Math.min(Math.floor(window.innerWidth / W), Math.floor(window.innerHeight / H)));
+  const aw = window.innerWidth || W, ah = window.innerHeight || H;
+  const portrait = ah >= aw;
+  /* в портретной ориентации оставляем полосу под джойстик и кнопки */
+  const reserve = (IS_TOUCH && portrait) ? Math.min(150, Math.round(ah * 0.28)) : 0;
+  document.body.style.paddingBottom = reserve ? reserve + 'px' : '';
+  const s = Math.max(0.25, Math.min(aw / W, (ah - reserve) / H));
   SCALE = s;
   cv.style.width = (W * s) + 'px'; cv.style.height = (H * s) + 'px';
   hud.style.width = (W * s) + 'px'; hud.style.height = (H * s) + 'px';
@@ -703,6 +715,71 @@ window.addEventListener('keyup', e => { keys[e.code] = false; });
 cv.addEventListener('mousedown', () => { primaryAction(); unlockAudio(); });
 cv.addEventListener('touchstart', e => { primaryAction(); unlockAudio(); e.preventDefault(); }, { passive: false });
 
+/* ── сенсорное управление: джойстик + кнопки ─────────────────── */
+const tcS = { id: null, fwd: 0, turn: 0 };
+const tc = { up: 0, down: 0, attack: false };
+if (IS_TOUCH) {
+  document.documentElement.classList.add('tc-on');
+  const stick = document.getElementById('tc-stick');
+  const knob = document.getElementById('tc-knob');
+  const setStick = e => {
+    const r = stick.getBoundingClientRect();
+    let dx = e.clientX - (r.left + r.width / 2);
+    let dy = e.clientY - (r.top + r.height / 2);
+    const R = r.width * 0.34, d = Math.hypot(dx, dy);
+    if (d > R) { dx *= R / d; dy *= R / d; }
+    const dz = R * 0.22;
+    tcS.turn = Math.abs(dx) > dz ? dx / R : 0;
+    tcS.fwd = Math.abs(dy) > dz ? -dy / R : 0;
+    knob.style.transform = `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)`;
+    knob.classList.toggle('on', d > dz);
+  };
+  const dropStick = e => {
+    if (tcS.id !== null && e.pointerId !== tcS.id) return;
+    tcS.id = null; tcS.fwd = 0; tcS.turn = 0;
+    knob.style.transform = ''; knob.classList.remove('on');
+  };
+  if (stick) {
+    stick.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      if (tcS.id !== null) return;
+      tcS.id = e.pointerId;
+      try { stick.setPointerCapture(e.pointerId); } catch (err) {}
+      unlockAudio();
+      setStick(e);
+    });
+    stick.addEventListener('pointermove', e => { if (e.pointerId === tcS.id) { e.preventDefault(); setStick(e); } });
+    stick.addEventListener('pointerup', dropStick);
+    stick.addEventListener('pointercancel', dropStick);
+    stick.addEventListener('lostpointercapture', dropStick);
+  }
+  const layer = document.getElementById('tc');
+  if (layer) {
+    for (const btn of layer.querySelectorAll('button[data-tc]')) {
+      const name = btn.dataset.tc;
+      const press = e => {
+        e.preventDefault();
+        if (name === 'pause') { togglePause(); return; }
+        try { btn.setPointerCapture(e.pointerId); } catch (err) {}
+        if (name === 'attack') { tc.attack = true; primaryAction(); }
+        else tc[name] = 1;
+        btn.classList.add('on');
+        unlockAudio();
+      };
+      const release = () => {
+        if (name === 'pause') return;
+        if (name === 'attack') tc.attack = false; else tc[name] = 0;
+        btn.classList.remove('on');
+      };
+      btn.addEventListener('pointerdown', press);
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointercancel', release);
+      btn.addEventListener('lostpointercapture', release);
+      btn.addEventListener('contextmenu', e => e.preventDefault());
+    }
+  }
+}
+
 function keyDown(...codes) { return codes.some(c => keys[c]); }
 
 function gpState() {
@@ -1070,7 +1147,9 @@ function togglePause() {
 
 /* ── бой и урон ──────────────────────────────────────────────── */
 function playerAttack() {
-  if (player.attackCD > 0 || player.swingT > 0) return;
+  /* повторный удар блокирует только откат (attackCD 0.42 с > длительности
+     замаха 0.35 с), иначе короткое касание ✦ могло «не засчитаться» */
+  if (player.attackCD > 0) return;
   player.swingT = 0.001;
   player.attackCD = 0.42;
   sfxSlash();
@@ -1202,9 +1281,11 @@ function update(dt) {
   if (keyDown('KeyD', 'ArrowRight')) turn += 1;
   if (keyDown('ShiftLeft', 'ShiftRight')) up += 1;
   if (keyDown('ControlLeft', 'ControlRight', 'KeyC')) up -= 1;
-  fwd += gp.fwd; turn += gp.turn;
+  fwd += gp.fwd + tcS.fwd; turn += gp.turn + tcS.turn;
   if (gp.up) up += 1;
   if (gp.down) up -= 1;
+  if (tc.up) up += 1;
+  if (tc.down) up -= 1;
   fwd = Math.max(-1, Math.min(1, fwd));
   turn = Math.max(-1, Math.min(1, turn));
   up = Math.max(-1, Math.min(1, up));
@@ -1227,7 +1308,7 @@ function update(dt) {
   player.pos[2] = Math.max(-HALF + 2, Math.min(HALF - 2, player.pos[2]));
   player.pos[1] = Math.max(1.4, Math.min(WATER_Y - 1.5, player.pos[1]));
 
-  if (keyDown('Space') || gp.attack) playerAttack();
+  if (keyDown('Space') || gp.attack || tc.attack) playerAttack();
   player.swingT += dt;
   if (player.swingT > 0.35) player.swingT = 0;
   player.attackCD = Math.max(0, player.attackCD - dt);
@@ -1549,13 +1630,13 @@ function drawHUD() {
     drawTextC(L.name, 76, P.cyan, 2);
     drawTextC('СОБЕРИ ' + L.treasures + ' СОКРОВИЩ', 104, P.yel, 1);
     drawTextC('И ПОБЕДИ БОССА', 118, P.red, 1);
-    drawTextC('ПРОБЕЛ / A — НАЧАТЬ', 136, P.lgrey, 1);
+    drawTextC(IS_TOUCH ? 'КАСАНИЕ — НАЧАТЬ' : 'ПРОБЕЛ / A — НАЧАТЬ', 136, P.lgrey, 1);
   }
   if (game.state === 'pause') {
     hcx.fillStyle = 'rgba(0,0,30,0.6)';
     hcx.fillRect(0, 0, W, H);
     drawTextC('ПАУЗА', 80, P.white, 2);
-    drawTextC('P / START — ПРОДОЛЖИТЬ', 104, P.lgrey, 1);
+    drawTextC(IS_TOUCH ? 'II — ПРОДОЛЖИТЬ' : 'P / START — ПРОДОЛЖИТЬ', 104, P.lgrey, 1);
   }
   if (game.state === 'cleared') {
     hcx.fillStyle = 'rgba(0,20,40,0.55)';
@@ -1583,9 +1664,14 @@ function drawTitle() {
     x2 += 18;
   }
   drawTextC('8 ГЛАВ · КОРАЛЛЫ · СОКРОВИЩА · 8 БОССОВ', 100, P.cyan, 1);
-  if (((titleT * 2) | 0) % 2 === 0) drawTextC('ПРОБЕЛ / A / КЛИК — СТАРТ', 126, P.white, 1);
-  drawTextC('W/S — ВПЕРЁД/НАЗАД · A/D — ПОВОРОТ', 142, P.lgrey, 1);
-  drawTextC('SHIFT — ВВЕРХ · CTRL — ВНИЗ · ПРОБЕЛ — МЕЧ', 154, P.lgrey, 1);
+  if (((titleT * 2) | 0) % 2 === 0) drawTextC(IS_TOUCH ? 'КАСАНИЕ — СТАРТ' : 'ПРОБЕЛ / A / КЛИК — СТАРТ', 126, P.white, 1);
+  if (IS_TOUCH) {
+    drawTextC('ДЖОЙСТИК — ПЛЫТЬ · ▲▼ — ВВЕРХ/ВНИЗ', 142, P.lgrey, 1);
+    drawTextC('✦ — МЕЧ · II — ПАУЗА', 154, P.lgrey, 1);
+  } else {
+    drawTextC('W/S — ВПЕРЁД/НАЗАД · A/D — ПОВОРОТ', 142, P.lgrey, 1);
+    drawTextC('SHIFT — ВВЕРХ · CTRL — ВНИЗ · ПРОБЕЛ — МЕЧ', 154, P.lgrey, 1);
+  }
   drawTextC('ГЕЙМПАД: СТИК — ПЛАВАТЬ · A — МЕЧ', 168, P.lgrey, 1);
   drawTextC('RT/LT — ВЕРХ/ВНИЗ · START — ПАУЗА', 180, P.lgrey, 1);
   /* рыбки на титуле — пикселями на HUD-канвасе */
@@ -1610,7 +1696,7 @@ function drawGameOver() {
   drawTextC('ИГРА ОКОНЧЕНА', 70, P.red, 2);
   const s = String(game.score).padStart(6, '0');
   drawTextC('ОЧКИ ' + s, 96, P.yel, 1);
-  if (((game.time * 2) | 0) % 2 === 0) drawTextC('КЛИК / A / START — В МЕНЮ', 124, P.white, 1);
+  if (((game.time * 2) | 0) % 2 === 0) drawTextC(IS_TOUCH ? 'КАСАНИЕ — В МЕНЮ' : 'КЛИК / A / START — В МЕНЮ', 124, P.white, 1);
 }
 
 function drawVictory() {
@@ -1622,7 +1708,7 @@ function drawVictory() {
   const s = String(game.score).padStart(6, '0');
   drawTextC('ОЧКИ ' + s, 106, P.yel, 1);
   drawTextC('ВЛАДЫКА ГЛУБИН ПОВЕРЖЕН', 122, P.green, 1);
-  if (((game.time * 2) | 0) % 2 === 0) drawTextC('КЛИК / A / START — В МЕНЮ', 146, P.white, 1);
+  if (((game.time * 2) | 0) % 2 === 0) drawTextC(IS_TOUCH ? 'КАСАНИЕ — В МЕНЮ' : 'КЛИК / A / START — В МЕНЮ', 146, P.white, 1);
 }
 
 /* ── главный цикл ────────────────────────────────────────────── */
@@ -1660,6 +1746,8 @@ window.__test = {
       shipwreck: shipwreck.length,
       playerPos: player.pos.slice(),
       yaw: player.yaw,
+      swing: player.swingT,
+      attackCD: player.attackCD,
       webgl: ok3D,
       levels: LEVELS.length,
       staticVerts: staticMesh ? staticMesh.count : 0,
