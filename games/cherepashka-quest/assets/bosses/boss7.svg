@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- БОСС 7: «МОРОЗ-ВОЕВОДА» — wojewoda стужи с секирой. Анимированный SVG (SMIL). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    <radialGradient id="aura7" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#ff0000" stop-opacity="0.4"/>
+      <stop offset="70%" stop-color="#aa0000" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <circle cx="120" cy="116" r="102" fill="url(#aura7)">
+    <animate attributeName="r" values="96;108;96" dur="2.2s" repeatCount="indefinite"/>
+  </circle>
+
+  <!-- тулуп воеводы -->
+  <g>
+    <rect x="72" y="104" width="96" height="88" fill="#aa0000"/>
+    <rect x="60" y="156" width="120" height="44" fill="#aa0000"/>
+    <rect x="108" y="104" width="24" height="88" fill="#ffffff"/>
+    <rect x="72" y="160" width="96" height="10" fill="#553311"/>
+    <rect x="108" y="160" width="24" height="10" fill="#ffff00"/>
+    <!-- меховой воротник -->
+    <rect x="80" y="96" width="80" height="14" fill="#ffffff"/>
+  </g>
+
+  <!-- голова в шлеме -->
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="0 0;0 -3;0 0" dur="1.5s" repeatCount="indefinite"/>
+    <rect x="92" y="52" width="56" height="48" fill="#ffcc88"/>
+    <rect x="88" y="40" width="64" height="16" fill="#888888"/>
+    <rect x="112" y="24" width="16" height="20" fill="#ffff00"/>
+    <rect x="96" y="68" width="12" height="10" fill="#000000">
+      <animate attributeName="height" values="10;2;10" dur="3s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="132" y="68" width="12" height="10" fill="#000000">
+      <animate attributeName="height" values="10;2;10" dur="3s" repeatCount="indefinite"/>
+    </rect>
+    <!-- борода-стужа -->
+    <rect x="100" y="84" width="40" height="20" fill="#aaeeff"/>
+    <rect x="108" y="100" width="24" height="10" fill="#aaeeff"/>
+  </g>
+
+  <!-- секира стужи: качается -->
+  <g>
+    <animateTransform attributeName="transform" type="rotate" values="-24 56 128;24 56 128;-24 56 128" dur="1.6s" repeatCount="indefinite"/>
+    <rect x="48" y="56" width="12" height="112" fill="#553311"/>
+    <path d="M 24 56 Q 60 24 92 56 L 92 84 Q 60 60 24 84 Z" fill="#aaaaaa"/>
+    <path d="M 32 60 Q 60 36 84 60 L 84 76 Q 60 52 32 76 Z" fill="#00ffff">
+      <animate attributeName="opacity" values="0.6;1;0.6" dur="1s" repeatCount="indefinite"/>
+    </path>
+  </g>
+  <!-- рука с секирой -->
+  <rect x="52" y="120" width="28" height="16" fill="#aa0000"/>
+  <!-- правая рука — щит-снег -->
+  <rect x="160" y="120" width="28" height="16" fill="#aa0000"/>
+  <circle cx="192" cy="128" r="18" fill="#00aaff" stroke="#ffffff" stroke-width="4">
+    <animate attributeName="r" values="16;20;16" dur="1.2s" repeatCount="indefinite"/>
+  </circle>
+
+  <!-- ноги-валenки -->
+  <rect x="84" y="196" width="28" height="20" fill="#553311"/>
+  <rect x="128" y="196" width="28" height="20" fill="#553311"/>
+</svg>

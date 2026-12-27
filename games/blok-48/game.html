@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>БЛОК-48</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;
+    display:flex;align-items:center;justify-content:center}
+  .wrap{position:relative;width:min(92vw,122vh,820px)}
+  canvas{display:block;width:100%;background:#000;
+    image-rendering:pixelated;image-rendering:crisp-edges;cursor:none}
+  .scan{position:absolute;inset:0;pointer-events:none;
+    background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <canvas id="c" width="256" height="192"></canvas>
+  <div class="scan"></div>
+</div>
+<script>
+'use strict';
+const W=256,H=192,HUD=16;
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+const COLS=16,ROWS=6,BW=W/COLS,BH=8,BY=26;
+// палитра атрибутов ZX Spectrum (bright)
+const ATTR=['#FFFF00','#00FF00','#00FFFF','#FF00FF','#FF0000','#0000FF'];
+
+let state='title',paused=false,level=1,score=0,lives=3,t=0,flash=0;
+const paddle={x:W/2-16,w:32,h:4,y:H-10};
+const ball={x:W/2,y:0,vx:0,vy:0,r:2,speed:70,held:true};
+let blocks=[],keys={},mouseActive=false,mouseX=null;
+let audio=null;
+
+function beep(f,d,type,v){
+  try{
+    audio=audio||new (window.AudioContext||window.webkitAudioContext)();
+    const o=audio.createOscillator(),g=audio.createGain();
+    o.type=type||'square';o.frequency.value=f;
+    g.gain.setValueAtTime(v||0.12,audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,audio.currentTime+d);
+    o.connect(g).connect(audio.destination);
+    o.start();o.stop(audio.currentTime+d);
+  }catch(e){}
+}
+
+function buildBlocks(){
+  blocks=[];
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)
+    blocks.push({x:c*BW,y:BY+r*BH,hp:r<2?2:1,row:r});
+}
+function resetBall(){
+  ball.held=true;ball.vx=0;ball.vy=0;
+  ball.speed=Math.min(70+(level-1)*12,150);
+}
+function launch(){
+  if(state==='title'){state='play';paused=false;score=0;lives=3;level=1;buildBlocks();resetBall();beep(660,.1);return;}
+  if(state==='over'){state='title';return;}
+  if(ball.held){
+    ball.held=false;
+    const a=(Math.random()-0.5)*0.6;
+    ball.vx=Math.sin(a)*ball.speed;
+    ball.vy=-Math.cos(a)*ball.speed;
+    beep(660,.08);
+  }
+}
+
+function moveBall(h){
+  ball.x+=ball.vx*h;ball.y+=ball.vy*h;
+  if(ball.x<ball.r){ball.x=ball.r;ball.vx=Math.abs(ball.vx);beep(220,.03);}
+  if(ball.x>W-ball.r){ball.x=W-ball.r;ball.vx=-Math.abs(ball.vx);beep(220,.03);}
+  if(ball.y<HUD+ball.r){ball.y=HUD+ball.r;ball.vy=Math.abs(ball.vy);beep(220,.03);}
+  // платформа
+  if(ball.vy>0&&ball.y+ball.r>=paddle.y&&ball.y-ball.r<=paddle.y+paddle.h&&
+     ball.x>=paddle.x-ball.r&&ball.x<=paddle.x+paddle.w+ball.r){
+    const hit=Math.max(-1,Math.min(1,(ball.x-(paddle.x+paddle.w/2))/(paddle.w/2)));
+    const ang=hit*(Math.PI/3);
+    ball.vx=Math.sin(ang)*ball.speed;
+    ball.vy=-Math.cos(ang)*ball.speed;
+    ball.y=paddle.y-ball.r-0.1;
+    beep(520,.05);
+  }
+  // блоки (один за шаг)
+  for(let i=blocks.length-1;i>=0;i--){
+    const b=blocks[i];
+    if(ball.x+ball.r>b.x&&ball.x-ball.r<b.x+BW&&ball.y+ball.r>b.y&&ball.y-ball.r<b.y+BH){
+      const ox=Math.min(ball.x+ball.r-b.x,b.x+BW-(ball.x-ball.r));
+      const oy=Math.min(ball.y+ball.r-b.y,b.y+BH-(ball.y-ball.r));
+      if(ox<oy)ball.vx=-ball.vx;else ball.vy=-ball.vy;
+      b.hp--;
+      score+=(ROWS-b.row)*10;
+      flash=0.08;
+      beep(300+(ROWS-b.row)*70,.05);
+      if(b.hp<=0)blocks.splice(i,1);
+      ball.speed=Math.min(ball.speed+1,160);
+      break;
+    }
+  }
+  if(!blocks.length){level++;score+=200;buildBlocks();resetBall();beep(880,.25,'triangle');}
+  if(ball.y>H+6){
+    lives--;beep(140,.4,'sawtooth');
+    if(lives<=0)state='over';else resetBall();
+  }
+}
+
+function update(dt){
+  if(state!=='play'||paused)return;
+  let dir=0;
+  if(keys.ArrowLeft||keys.KeyA||gp.left)dir-=1;
+  if(keys.ArrowRight||keys.KeyD||gp.right)dir+=1;
+  if(dir){paddle.x+=dir*140*dt;mouseActive=false;}
+  else if(mouseActive&&mouseX!=null)paddle.x=mouseX-paddle.w/2;
+  paddle.x=Math.max(0,Math.min(W-paddle.w,paddle.x));
+  if(ball.held){ball.x=paddle.x+paddle.w/2;ball.y=paddle.y-ball.r-1;return;}
+  const dist=ball.speed*dt;
+  const steps=Math.max(1,Math.ceil(dist/2));
+  for(let i=0;i<steps;i++)moveBall(dt/steps);
+}
+
+function drawTitle(){
+  const cols=['#0000FF','#FF0000','#FF00FF','#00FF00','#00FFFF','#FFFF00','#FFFFFF'];
+  const off=Math.floor(t*40)%8;
+  for(let i=-1;i<10;i++){
+    cx.fillStyle=cols[((i+off)%7+7)%7];
+    cx.fillRect(0,i*24,W,24);
+  }
+  cx.fillStyle='#000';cx.fillRect(20,52,W-40,88);
+  cx.fillStyle='#fff';cx.textAlign='center';cx.textBaseline='top';
+  cx.font='bold 18px monospace';
+  cx.fillText('БЛОК-48',W/2,62);
+  cx.font='8px monospace';
+  cx.fillStyle='#00FFFF';cx.fillText('BREAKOUT · ZX SPECTRUM STYLE',W/2,86);
+  cx.fillStyle='#FFFF00';cx.fillText('3 ЖИЗНИ · 2 ХИТА СЕРЫХ БЛОКОВ',W/2,100);
+  cx.fillStyle=(Math.floor(t*2)%2)?'#FF00FF':'#000';
+  cx.fillText('ПРОБЕЛ / КЛИК / A / START — СТАРТ',W/2,118);
+  cx.textAlign='left';
+}
+function drawField(){
+  cx.fillStyle='#fff';cx.font='8px monospace';cx.textBaseline='top';
+  cx.fillText('СЧЁТ '+score,4,3);
+  cx.fillText('УР.'+level,W-30,3);
+  for(let i=0;i<lives;i++){cx.fillStyle='#00FFFF';cx.fillRect(W/2-16+i*10,5,7,4);}
+  cx.fillStyle='#555';cx.fillRect(0,HUD,W,1);
+  for(const b of blocks){
+    cx.fillStyle=ATTR[b.row];
+    cx.fillRect(b.x,b.y,BW,BH);
+    if(b.hp>1){cx.fillStyle='#000';cx.fillRect(b.x+2,b.y+2,BW-4,BH-4);
+      cx.fillStyle=ATTR[b.row];cx.fillRect(b.x+4,b.y+3,BW-8,BH-6);}
+    else{cx.fillStyle='rgba(0,0,0,.3)';cx.fillRect(b.x+1,b.y+BH-2,BW-2,1);}
+  }
+  cx.fillStyle='#fff';cx.fillRect(paddle.x,paddle.y,paddle.w,paddle.h);
+  cx.fillStyle='#FF00FF';cx.fillRect(paddle.x+2,paddle.y+1,paddle.w-4,1);
+  cx.fillStyle='#FFFF00';cx.fillRect(ball.x-ball.r,ball.y-ball.r,ball.r*2,ball.r*2);
+  if(flash>0){cx.strokeStyle='#fff';cx.lineWidth=2;cx.strokeRect(1,HUD+1,W-2,H-HUD-2);flash=Math.max(0,flash-0.02);}
+  cx.strokeStyle='#fff';cx.lineWidth=1;cx.strokeRect(0,HUD,W,H-HUD);
+}
+function draw(){
+  cx.fillStyle='#000';cx.fillRect(0,0,W,H);
+  if(state==='title'){drawTitle();return;}
+  drawField();
+  cx.textAlign='center';cx.textBaseline='top';cx.font='8px monospace';
+  if(state==='over'){
+    cx.fillStyle='#000';cx.fillRect(40,60,W-80,64);
+    cx.fillStyle='#FF0000';cx.font='bold 14px monospace';cx.fillText('ИГРА ОКОНЧЕНА',W/2,70);
+    cx.fillStyle='#fff';cx.font='8px monospace';cx.fillText('СЧЁТ: '+score,W/2,92);
+    cx.fillStyle=(Math.floor(t*2)%2)?'#FFFF00':'#000';cx.fillText('ПРОБЕЛ / A / START — МЕНЮ',W/2,108);
+  }else if(paused){
+    cx.fillStyle='#000';cx.fillRect(60,80,W-120,28);
+    cx.fillStyle='#00FFFF';cx.fillText('ПАУЗА · P / START',W/2,90);
+  }
+  cx.textAlign='left';
+}
+
+addEventListener('keydown',e=>{
+  if(['ArrowLeft','ArrowRight','Space','Enter','KeyP','KeyA','KeyD'].includes(e.code))e.preventDefault();
+  keys[e.code]=true;mouseActive=false;
+  if(e.code==='Space'||e.code==='Enter')launch();
+  if(e.code==='KeyP'&&state==='play')paused=!paused;
+});
+addEventListener('keyup',e=>{keys[e.code]=false;});
+cv.addEventListener('mousemove',e=>{
+  mouseActive=true;
+  const r=cv.getBoundingClientRect();
+  mouseX=(e.clientX-r.left)/r.width*W;
+});
+cv.addEventListener('mousedown',()=>launch());
+cv.addEventListener('touchmove',e=>{
+  e.preventDefault();mouseActive=true;
+  const r=cv.getBoundingClientRect(),tt=e.touches[0];
+  mouseX=(tt.clientX-r.left)/r.width*W;
+},{passive:false});
+cv.addEventListener('touchstart',e=>{e.preventDefault();launch();},{passive:false});
+
+/* ---------- геймпад ---------- */
+const GP_DEAD=0.3;
+const gp={left:false,right:false};
+let gpPrev={};
+function pollGamepad(){
+  if(!document.hasFocus()){gpPrev={};gp.left=gp.right=false;return;}
+  const pads=(navigator.getGamepads&&navigator.getGamepads())||[];
+  let pad=null;
+  for(const p of pads)if(p&&p.connected){pad=p;break;}
+  if(!pad){gpPrev={};gp.left=gp.right=false;return;}
+  const prev=gpPrev,cur={};
+  for(let i=0;i<16;i++)cur['b'+i]=pad.buttons.length>i&&pad.buttons[i].pressed;
+  const ax=pad.axes||[];
+  const a0=ax[0]||0,a9=ax[9]||0;
+  cur.left=a0<-GP_DEAD||a9<-GP_DEAD||cur.b14;
+  cur.right=a0>GP_DEAD||a9>GP_DEAD||cur.b15;
+  cur.a=cur.b0;cur.b=cur.b1;cur.y=cur.b3;cur.rt=cur.b7;cur.start=cur.b9;
+  const edge=n=>cur[n]&&!prev[n];
+  gp.left=cur.left;gp.right=cur.right;
+  if(edge('a')||edge('b')||edge('rt')||(edge('start')&&state!=='play'))launch(); // пуск мяча / меню
+  if(edge('start')||edge('y')){if(state==='play')paused=!paused;}
+  gpPrev=cur;
+}
+
+let last=performance.now();
+function frame(now){
+  const dt=Math.min((now-last)/1000,0.05);last=now;t+=dt;
+  pollGamepad();update(dt);draw();
+  requestAnimationFrame(frame);
+}
+buildBlocks();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

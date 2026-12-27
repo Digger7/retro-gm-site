@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ЛУНА-48</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden}
+  .wrap{position:relative;width:100%;height:100%}
+  canvas{display:block;width:100%;height:100%;background:#000;
+    image-rendering:pixelated;image-rendering:crisp-edges;cursor:none;touch-action:none}
+  .scan{position:absolute;inset:0;pointer-events:none;
+    background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <canvas id="c" width="256" height="192"></canvas>
+  <div class="scan"></div>
+</div>
+<script>
+'use strict';
+/* ЛУНА-48 — лунный модуль в духе ZX Spectrum (Lunar Lander, 1979).
+   Посади модуль на площадку: топливо кончится, гравитация нет. */
+
+const W=256, H=192, HUD=22;
+const cv=document.getElementById('c'), cx=cv.getContext('2d');
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const rnd=(a,b)=>a+Math.random()*(b-a);
+
+/* ---------- физика (px, секунды; 4 px = 1 м) ---------- */
+const PXM=4;
+const G=1.62*PXM;          // лунная гравитация ≈ 6.5 px/s²
+const THRUST=21;           // тяга главного двигателя
+const ROT=2.4;             // скорость поворота, рад/с
+const VS_SAFE=4.0*PXM;     // безопасная скорость касания
+const HS_SAFE=2.5*PXM;     // безопасная горизонтальная скорость
+const TILT_SAFE=0.28;      // безопасный наклон, рад (~16°)
+
+/* ---------- состояние ---------- */
+let state='boot', bootT=0, paused=false;
+let score=0, lives=3, level=1, hi=0;
+try{ hi=parseInt(localStorage.getItem('luna48-hi')||'0',10)||0; }catch(e){}
+
+let ship={x:W/2,y:HUD+14,vx:0,vy:0,ang:0,fuel:100,dead:false};
+let terrain=[], pads=[], wind=0;
+let particles=[], stars=[];
+let shake=0, msg=null, msgT=0;
+let keys={}, touches=new Map();
+let audio=null, engOsc=null, engGain=null, noiseBuf=null;
+let lastT=0, warnT=0;
+
+for(let i=0;i<46;i++) stars.push({x:Math.random()*W,y:HUD+2+Math.random()*(H-HUD-40),
+  c:['#FFFFFF','#00FFFF','#FF00FF'][i%3], tw:Math.random()*6});
+
+/* ---------- звук ---------- */
+function ac(){
+  if(!audio){
+    try{ audio=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return null; }
+  }
+  if(audio.state==='suspended') audio.resume();
+  return audio;
+}
+function beep(f,d,type,v,f2){
+  const a=ac(); if(!a) return;
+  try{
+    const o=a.createOscillator(), g=a.createGain();
+    o.type=type||'square'; o.frequency.value=f;
+    if(f2) o.frequency.exponentialRampToValueAtTime(f2,a.currentTime+d);
+    g.gain.setValueAtTime(v||0.12,a.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,a.currentTime+d);
+    o.connect(g).connect(a.destination);
+    o.start(); o.stop(a.currentTime+d);
+  }catch(e){}
+}
+function noise(d,v){
+  const a=ac(); if(!a) return;
+  try{
+    if(!noiseBuf){
+      noiseBuf=a.createBuffer(1,a.sampleRate*0.5,a.sampleRate);
+      const ch=noiseBuf.getChannelData(0);
+      for(let i=0;i<ch.length;i++) ch[i]=Math.random()*2-1;
+    }
+    const s=a.createBufferSource(), g=a.createGain(), f=a.createBiquadFilter();
+    s.buffer=noiseBuf; s.loop=true;
+    f.type='lowpass'; f.frequency.value=900;
+    g.gain.setValueAtTime(v||0.2,a.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,a.currentTime+d);
+    s.connect(f).connect(g).connect(a.destination);
+    s.start(); s.stop(a.currentTime+d);
+  }catch(e){}
+}
+function engine(on){
+  if(!on&&!audio) return; // не создавать контекст до жеста пользователя
+  const a=ac(); if(!a) return;
+  try{
+    if(on&&!engOsc){
+      engOsc=a.createOscillator(); engGain=a.createGain();
+      const f=a.createBiquadFilter();
+      engOsc.type='sawtooth'; engOsc.frequency.value=48;
+      f.type='lowpass'; f.frequency.value=320;
+      engGain.gain.value=0;
+      engOsc.connect(f).connect(engGain).connect(a.destination);
+      engOsc.start();
+    }
+    if(engGain) engGain.gain.setTargetAtTime(on?0.09:0,a.currentTime,0.05);
+  }catch(e){}
+}
+
+/* ---------- рельеф: метод случайных посрединных смещений ---------- */
+function genTerrain(){
+  const n=129; // точка на каждый 2 px
+  terrain=new Array(n).fill(0);
+  terrain[0]=rnd(96,150); terrain[n-1]=rnd(96,150);
+  let disp=46+level*4;
+  const sub=(a,b)=>{
+    if(b-a<2) return;
+    const m=(a+b)>>1;
+    terrain[m]=(terrain[a]+terrain[b])/2+rnd(-disp,disp);
+    terrain[m]=clamp(terrain[m],HUD+38,H-14);
+    sub(a,m); sub(m,b);
+  };
+  sub(0,n-1);
+  // площадки: плоские сегменты, с уровнем уже и уже
+  pads=[];
+  const count=level<3?1:2;
+  const pw=Math.max(9,20-(level-1)*2); // половина ширины площадки
+  for(let i=0;i<count;i++){
+    for(let tries=0;tries<40;tries++){
+      const c=Math.round(rnd(16,n-17));
+      if(pads.every(p=>Math.abs(p.c-c)*2>(p.w+pw)*2+14)){
+        const y=Math.round((terrain[c-1]+terrain[c]+terrain[c+1])/3);
+        pads.push({c,w:pw,y});
+        break;
+      }
+    }
+  }
+  // заморозить площадки и сгладить подступы
+  for(const p of pads){
+    for(let i=Math.max(0,p.c-p.w);i<=Math.min(n-1,p.c+p.w);i++) terrain[i]=p.y;
+    for(let s=1;s<=3;s++){
+      const l=p.c-p.w-s, r=p.c+p.w+s;
+      if(l>=0) terrain[l]=(terrain[l]+p.y)/2;
+      if(r<n) terrain[r]=(terrain[r]+p.y)/2;
+    }
+  }
+  wind=level<2?0:rnd(-1,1)*(0.8+level*0.25)*PXM*0.35;
+}
+function groundAt(px){
+  const t=clamp(px,0,W)/2;
+  const i=Math.min(127,Math.floor(t));
+  const f=t-i;
+  return terrain[i]*(1-f)+terrain[i+1]*f;
+}
+function onPad(px){
+  for(const p of pads){
+    const x0=(p.c-p.w)*2, x1=(p.c+p.w)*2;
+    if(px>=x0&&px<=x1) return true;
+  }
+  return false;
+}
+
+/* ---------- модуль ---------- */
+function resetShip(){
+  // старт там, где под модулем достаточно воздуха (иначе — сразу над пиком)
+  let x=rnd(40,W-40);
+  for(let tries=0;tries<24;tries++){
+    const cand=rnd(40,W-40);
+    if(groundAt(cand)>HUD+64){ x=cand; break; }
+  }
+  ship={x,y:HUD+12,vx:rnd(-1,1)*(10+level*3),vy:rnd(4,9),
+        ang:rnd(-0.35,0.35),fuel:100,dead:false};
+}
+function newLevel(){
+  genTerrain(); resetShip(); particles=[]; msg=null;
+}
+function newRun(){
+  score=0; lives=3; level=1;
+  newLevel();
+  state='play';
+}
+
+/* точка модуля в мировых координатах: поворот локального (lx,ly) */
+function localPt(lx,ly){
+  const ca=Math.cos(ship.ang), sa=Math.sin(ship.ang);
+  return {x:ship.x+lx*ca-ly*sa, y:ship.y+lx*sa+ly*ca};
+}
+function legTip(side){ return localPt(side*5.5,7.5); }
+
+function crash(){
+  ship.dead=true; state='crash'; msgT=2.2;
+  shake=1;
+  boom(ship.x,ship.y);
+  noise(0.5,0.3); beep(220,0.5,'sawtooth',0.2,40);
+  engine(false);
+}
+function land(){
+  state='landed'; msgT=2.6;
+  const pad=pads.reduce((best,p)=>
+    Math.abs(ship.x-(p.c*2))<Math.abs(ship.x-(best?best.c*2:1e9))?p:best,null);
+  const center=pad?Math.abs(ship.x-pad.c*2):0;
+  const prec=Math.round(150*clamp(1-center/(pad?pad.w*2:20),0,1));
+  const spd=Math.round(150*clamp(1-Math.abs(ship.vy)/VS_SAFE,0,1));
+  const gained=250+Math.round(ship.fuel)*2+prec+spd;
+  score+=gained;
+  if(score>hi){ hi=score; try{ localStorage.setItem('luna48-hi',''+hi); }catch(e){} }
+  msg={text:'МЯГКАЯ ПОСАДКА!',sub:'+'+gained+'  (точность +'+prec+', темп +'+spd+')',col:'#00FF00'};
+  dust();
+  beep(523,0.12,'square',0.12); setTimeout(()=>beep(659,0.12,'square',0.12),120);
+  setTimeout(()=>beep(784,0.2,'square',0.12),240); setTimeout(()=>beep(1046,0.3,'square',0.1),380);
+  engine(false);
+}
+function gameOver(){
+  state='over';
+  beep(392,0.25,'triangle',0.14,180);
+  setTimeout(()=>beep(262,0.4,'triangle',0.14,110),260);
+}
+
+/* ---------- частицы ---------- */
+function boom(x,y){
+  for(let i=0;i<34;i++){
+    const a=Math.random()*Math.PI*2, s=rnd(15,70);
+    particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,
+      life:rnd(0.4,1),c:['#FF0000','#FFFF00','#FF00FF','#FFFFFF'][i%4],g:30});
+  }
+}
+function dust(){
+  for(const side of [-1,1]){
+    const t=legTip(side);
+    for(let i=0;i<8;i++){
+      particles.push({x:t.x,y:t.y,vx:rnd(-25,25)*-side,vy:rnd(-18,-4),
+        life:rnd(0.3,0.7),c:'#00FF00',g:26});
+    }
+  }
+}
+function exhaust(){
+  const p=localPt(0,4); // сопло — низ модуля по курсу
+  const sa=Math.sin(ship.ang), ca=Math.cos(ship.ang);
+  particles.push({x:p.x,y:p.y,
+    vx:ship.vx-sa*30+rnd(-8,8), vy:ship.vy+ca*30+rnd(-8,8), // обратно тяге
+    life:rnd(0.15,0.35),c:Math.random()<0.5?'#FFFF00':'#FF8000',g:-6});
+}
+
+/* ---------- управление ---------- */
+function thrusting(){
+  if(keys['ArrowUp']||keys['KeyW']||keys['Space']) return true;
+  if(gp.thrust) return true;
+  for(const z of touches.values()) if(z==='thrust') return true;
+  return false;
+}
+function rotating(){
+  let d=0;
+  if(keys['ArrowLeft']||keys['KeyA']) d-=1;
+  if(keys['ArrowRight']||keys['KeyD']) d+=1;
+  if(gp.left) d-=1;
+  if(gp.right) d+=1;
+  for(const z of touches.values()){ if(z==='left') d-=1; if(z==='right') d+=1; }
+  return clamp(d,-1,1);
+}
+
+addEventListener('keydown',e=>{
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+  keys[e.code]=true;
+  ac();
+  if(e.code==='KeyP'&&(state==='play')){ paused=!paused; engine(false); }
+  if(state==='boot'||state==='title'){
+    if(e.code==='Space'||e.code==='Enter'){ state='play'; newRun(); beep(880,0.08,'square',0.1); }
+  }else if(state==='over'){
+    if(e.code==='Space'||e.code==='Enter'){ state='play'; newRun(); }
+  }
+});
+addEventListener('keyup',e=>{ keys[e.code]=false; });
+
+/* ---------- геймпад ---------- */
+const GP_DEAD=0.3;
+const gp={thrust:false,left:false,right:false};
+let gpPrev={};
+function pollGamepad(){
+  const pads=(navigator.getGamepads&&navigator.getGamepads())||[];
+  let pad=null;
+  for(const p of pads)if(p&&p.connected){pad=p;break;}
+  if(!pad){gpPrev={};gp.thrust=false;gp.left=false;gp.right=false;return;}
+  if(!document.hasFocus()){gpPrev={};gp.thrust=false;gp.left=false;gp.right=false;return;}
+  const prev=gpPrev,cur={};
+  for(let i=0;i<16;i++)cur['b'+i]=pad.buttons.length>i&&pad.buttons[i].pressed;
+  const ax=pad.axes||[];
+  const a0=ax[0]||0,a1=ax[1]||0,a9=ax[9]||0,a10=ax[10]||0;
+  cur.up=a1<-GP_DEAD||a10<-GP_DEAD||cur.b12;
+  cur.left=a0<-GP_DEAD||a9<-GP_DEAD||cur.b14;
+  cur.right=a0>GP_DEAD||a9>GP_DEAD||cur.b15;
+  cur.a=cur.b0;cur.rt=cur.b7;cur.start=cur.b9;cur.y=cur.b3;
+  const edge=n=>cur[n]&&!prev[n];
+  gp.thrust=cur.a||cur.rt||cur.up;
+  gp.left=cur.left;gp.right=cur.right;
+  if(state==='boot'||state==='title'){
+    if(edge('a')||edge('start')){ ac(); state='play'; newRun(); beep(880,0.08,'square',0.1); }
+  }else if(state==='over'){
+    if(edge('a')||edge('start')){ ac(); state='play'; newRun(); }
+  }else if(state==='play'&&(edge('start')||edge('y'))){
+    paused=!paused; engine(false);
+  }
+  gpPrev=cur;
+}
+
+function touchZone(e){
+  const r=cv.getBoundingClientRect();
+  const x=(e.clientX-r.left)/r.width;
+  return x<0.3?'left':x>0.7?'right':'thrust';
+}
+cv.addEventListener('pointerdown',e=>{
+  e.preventDefault(); ac();
+  if(state==='boot'||state==='title'){ state='play'; newRun(); return; }
+  if(state==='over'){ state='play'; newRun(); return; }
+  touches.set(e.pointerId,touchZone(e));
+});
+cv.addEventListener('pointermove',e=>{
+  if(touches.has(e.pointerId)) touches.set(e.pointerId,touchZone(e));
+});
+const dropTouch=e=>touches.delete(e.pointerId);
+cv.addEventListener('pointerup',dropTouch);
+cv.addEventListener('pointercancel',dropTouch);
+
+/* ---------- шаг симуляции ---------- */
+function step(dt){
+  // частицы и тряска живут во всех состояниях
+  shake=Math.max(0,shake-dt*1.6);
+  for(let i=particles.length-1;i>=0;i--){
+    const p=particles[i];
+    p.life-=dt;
+    if(p.life<=0){ particles.splice(i,1); continue; }
+    p.vy+=p.g*dt; p.x+=p.vx*dt; p.y+=p.vy*dt;
+  }
+
+  if(state==='landed'||state==='crash'){
+    msgT-=dt;
+    if(msgT<=0){
+      if(state==='landed'){ level++; newLevel(); state='play'; }
+      else{ lives--; if(lives>0){ newLevel(); state='play'; } else gameOver(); }
+    }
+    return;
+  }
+  if(state!=='play'||paused) return;
+
+  const thrust=thrusting()&&ship.fuel>0;
+  engine(thrust);
+  if(thrust){
+    ship.fuel=Math.max(0,ship.fuel-6*dt);
+    ship.vx+=Math.sin(ship.ang)*THRUST*dt;
+    ship.vy-=Math.cos(ship.ang)*THRUST*dt;
+    exhaust();
+    if(ship.fuel<20){
+      warnT-=dt;
+      if(warnT<=0){ warnT=1; beep(1200,0.07,'square',0.08); }
+    }
+  }else engine(false);
+
+  ship.ang+=rotating()*ROT*dt;
+  ship.vx+=wind*dt;
+  ship.vy+=G*dt;
+  ship.x+=ship.vx*dt;
+  ship.y+=ship.vy*dt;
+
+  // границы сектора
+  if(ship.x<6){ ship.x=6; ship.vx=Math.max(0,ship.vx); }
+  if(ship.x>W-6){ ship.x=W-6; ship.vx=Math.min(0,ship.vx); }
+  if(ship.y<HUD+8){ ship.y=HUD+8; ship.vy=Math.max(0,ship.vy); }
+
+  // касание грунта — кончиками ног
+  const l=legTip(-1), r=legTip(1);
+  const gl=groundAt(l.x), gr=groundAt(r.x);
+  if(l.y>=gl||r.y>=gr){
+    const soft=Math.abs(ship.vy)<=VS_SAFE&&Math.abs(ship.vx)<=HS_SAFE&&
+               Math.abs(ship.ang)<=TILT_SAFE&&onPad(l.x)&&onPad(r.x);
+    if(soft) land(); else crash();
+  }
+}
+
+/* ---------- отрисовка ---------- */
+function txt(s,x,y,col,size,align){
+  cx.font=(size==='b'?'bold 10px':'8px')+' monospace';
+  cx.fillStyle=col;
+  cx.textAlign=align||'left';
+  cx.textBaseline='top';
+  cx.fillText(s,x,y);
+  cx.textAlign='left';
+}
+const fmt=n=>String(Math.max(0,Math.round(n))).padStart(6,'0');
+
+function drawStars(t){
+  for(const s of stars){
+    const a=0.4+0.6*Math.abs(Math.sin(t*0.7+s.tw));
+    cx.globalAlpha=a;
+    cx.fillStyle=s.c;
+    cx.fillRect(Math.round(s.x),Math.round(s.y),1,1);
+  }
+  cx.globalAlpha=1;
+}
+
+function drawTerrain(){
+  cx.beginPath();
+  cx.moveTo(0,H);
+  for(let i=0;i<129;i++) cx.lineTo(i*2,Math.round(terrain[i]));
+  cx.lineTo(W,H);
+  cx.closePath();
+  cx.fillStyle='#007000';
+  cx.fill();
+  cx.strokeStyle='#00FF00';
+  cx.lineWidth=1;
+  cx.beginPath();
+  for(let i=0;i<129;i++){
+    const x=i*2, y=Math.round(terrain[i])+0.5;
+    if(i===0) cx.moveTo(x,y); else cx.lineTo(x,y);
+  }
+  cx.stroke();
+  // огни площадки мигают
+  const blink=Math.floor(performance.now()/400)%2===0;
+  if(blink){
+    cx.fillStyle='#FFFF00';
+    for(const p of pads){
+      cx.fillRect((p.c-p.w)*2-1,p.y-3,2,2);
+      cx.fillRect((p.c+p.w)*2-1,p.y-3,2,2);
+    }
+  }
+}
+
+function drawShip(){
+  if(ship.dead) return;
+  cx.save();
+  cx.translate(Math.round(ship.x),Math.round(ship.y));
+  cx.rotate(ship.ang);
+  // ступени: верх (белая) и десантная (циан)
+  cx.fillStyle='#FFFFFF';
+  cx.fillRect(-3,-8,6,3);
+  cx.fillRect(-4,-5,8,2);
+  cx.fillStyle='#00FFFF';
+  cx.fillRect(-5,-3,10,4);
+  cx.fillRect(-6,1,12,2);
+  // окна
+  cx.fillStyle='#0000FF';
+  cx.fillRect(-2,-7,2,2);
+  cx.fillRect(1,-7,2,2);
+  // ноги
+  cx.fillStyle='#FFFFFF';
+  cx.fillRect(-6,3,1,4); cx.fillRect(5,3,1,4);
+  cx.fillRect(-7,7,3,1); cx.fillRect(4,7,3,1);
+  cx.restore();
+}
+
+function drawHUD(t){
+  cx.fillStyle='#000';
+  cx.fillRect(0,0,W,HUD);
+  cx.fillStyle='#00FFFF';
+  cx.fillRect(0,HUD,W,1);
+  txt('СЧЁТ '+fmt(score),3,3,'#FFFF00');
+  // жизни — маленькие модули
+  for(let i=0;i<lives;i++){
+    const x=86+i*12;
+    cx.fillStyle='#00FFFF'; cx.fillRect(x,4,6,3);
+    cx.fillStyle='#FFFFFF'; cx.fillRect(x-1,7,8,1);
+  }
+  txt('УР.'+level,126,3,'#00FF00');
+  txt('РЕК '+fmt(hi),156,3,'#FF00FF');
+  // топливо
+  const bars=Math.round(ship.fuel/10);
+  let barTxt='';
+  for(let i=0;i<10;i++) barTxt+=i<bars?'█':'░';
+  const fuelCol=ship.fuel<20?(Math.floor(t*3)%2?'#FF0000':'#FFFF00'):'#00FF00';
+  txt('ТОПЛ '+barTxt,3,12,fuelCol);
+  // приборы
+  const alt=Math.max(0,Math.round((groundAt(ship.x)-ship.y-8)/PXM));
+  txt('ВЫС '+String(alt).padStart(3,' ')+'м',80,12,'#FFFFFF');
+  txt('ВЕРТ '+ship.vy.toFixed(1),124,12,Math.abs(ship.vy)>VS_SAFE?'#FF0000':'#00FFFF');
+  txt('УГЛ '+Math.round(ship.ang*57.3)+'°',178,12,'#FFFFFF');
+  // ветер — шевроны справа
+  if(wind!==0){
+    const n=Math.min(3,Math.max(1,Math.ceil(Math.abs(wind)/2.5)));
+    txt((wind>0?'>':'<').repeat(n),222,12,'#FF00FF');
+  }
+}
+
+function drawBoot(t){
+  // «полосы загрузчика» ZX Spectrum
+  const cols=['#FF0000','#FFFF00','#00FF00','#00FFFF','#FF00FF','#0000FF','#FFFFFF'];
+  for(let i=0;i<7;i++){
+    const y=(t*40+i*28)%(H+28)-14;
+    cx.fillStyle=cols[i];
+    cx.globalAlpha=0.85;
+    cx.fillRect(0,Math.round(y),W,10);
+  }
+  cx.globalAlpha=1;
+  cx.fillStyle='#000';
+  cx.fillRect(20,70,W-40,52);
+  cx.strokeStyle='#FFFFFF';
+  cx.strokeRect(20.5,70.5,W-41,51);
+  txt('ЗАГРУЗКА...',W/2,84,'#FFFF00','b','center');
+  txt('▒▒▒▒▒▒▒▒▒▒',W/2,100,'#00FFFF','','center');
+}
+
+function drawTitle(t){
+  drawStars(t);
+  drawTerrain();
+  txt('ЛУНА-48',W/2,44,'#FFFFFF','b','center');
+  txt('ЛУННЫЙ МОДУЛЬ · ZX SPECTRUM 1979',W/2,62,'#00FFFF','','center');
+  cx.fillStyle='rgba(0,0,0,0.62)';cx.fillRect(10,80,W-20,88);
+  txt('САДИ МОДУЛЬ НА ПЛОЩАДКУ',W/2,86,'#FFFF00','','center');
+  txt('ТОПЛИВО КОНЧИТСЯ — ГРАВИТАЦИЯ НЕТ',W/2,98,'#FF00FF','','center');
+  txt('КЛАВИАТУРА: ← → ПОВОРОТ  ↑/ПРОБЕЛ ТЯГА',W/2,110,'#00FF00','','center');
+  txt('ГЕЙМПАД: СТИК/D-PAD ПОВОРОТ  A ТЯГА',W/2,122,'#00FF00','','center');
+  txt('РЕКОРД: '+fmt(hi),W/2,140,'#FF00FF','','center');
+  if(Math.floor(t*2)%2) txt('ПРОБЕЛ / КЛИК / A / START — СТАРТ',W/2,158,'#FFFFFF','b','center');
+}
+
+function drawOverlay(t){
+  if(msg){
+    cx.fillStyle='#000';
+    cx.fillRect(28,64,W-56,44);
+    cx.strokeStyle=msg.col;
+    cx.strokeRect(28.5,64.5,W-57,43);
+    txt(msg.text,W/2,72,msg.col,'b','center');
+    if(msg.sub) txt(msg.sub,W/2,88,'#FFFFFF','','center');
+  }
+  if(paused){
+    cx.fillStyle='rgba(0,0,0,0.6)';
+    cx.fillRect(0,HUD,W,H-HUD);
+    cx.fillStyle='#000';cx.fillRect(36,72,W-72,38);
+    txt('ПАУЗА',W/2,80,'#00FFFF','b','center');
+    txt('P / START — ПРОДОЛЖИТЬ',W/2,98,'#FFFFFF','','center');
+  }
+  if(state==='over'){
+    cx.fillStyle='rgba(0,0,0,0.75)';
+    cx.fillRect(0,HUD,W,H-HUD);
+    cx.fillStyle='#000';cx.fillRect(20,50,W-40,100);
+    txt('МОДУЛИ КОНЧИЛИСЬ',W/2,58,'#FF0000','b','center');
+    txt('СЧЁТ: '+fmt(score),W/2,80,'#FFFF00','','center');
+    txt('РЕКОРД: '+fmt(hi),W/2,94,'#FF00FF','','center');
+    if(score>=hi&&score>0) txt('НОВЫЙ РЕКОРД!',W/2,110,'#00FF00','b','center');
+    if(Math.floor(t*2)%2) txt('ПРОБЕЛ / A / START — ЕЩЁ РАЗ',W/2,134,'#FFFFFF','','center');
+  }
+}
+
+function render(t){
+  cx.setTransform(1,0,0,1,0,0);
+  cx.fillStyle='#000';
+  cx.fillRect(0,0,W,H);
+
+  if(state==='boot'){ drawBoot(t); return; }
+  if(state==='title'){ drawTitle(t); return; }
+
+  if(shake>0){
+    cx.translate(Math.round(rnd(-1,1)*shake*4),Math.round(rnd(-1,1)*shake*4));
+  }
+  drawStars(t);
+  drawTerrain();
+
+  // частицы
+  for(const p of particles){
+    cx.globalAlpha=clamp(p.life*2,0,1);
+    cx.fillStyle=p.c;
+    cx.fillRect(Math.round(p.x),Math.round(p.y),p.g<0?2:1,p.g<0?2:1);
+  }
+  cx.globalAlpha=1;
+
+  drawShip();
+
+  // пламя при тяге: из сопла вниз по курсу
+  if(state==='play'&&!paused&&thrusting()&&ship.fuel>0&&!ship.dead){
+    const sa=Math.sin(ship.ang), ca=Math.cos(ship.ang);
+    const n=localPt(0,4);                 // сопло
+    const len=4+Math.random()*4;
+    const tip=localPt(0,4+len);          // конец пламени (далеко от тяги)
+    cx.fillStyle=Math.floor(t*20)%2?'#FFFF00':'#FF8000';
+    cx.beginPath();
+    cx.moveTo(n.x-2*ca,n.y+2*sa);
+    cx.lineTo(n.x+2*ca,n.y-2*sa);
+    cx.lineTo(tip.x,tip.y);
+    cx.closePath();
+    cx.fill();
+  }
+
+  cx.setTransform(1,0,0,1,0,0);
+  drawHUD(t);
+  drawOverlay(t);
+}
+
+/* ---------- главный цикл ---------- */
+genTerrain(); // ландшафт виден уже на заглавном экране
+function frame(ms){
+  const t=ms/1000;
+  let dt=t-lastT; lastT=t;
+  if(dt>0.05) dt=0.05;
+  if(state==='boot'){
+    bootT+=dt;
+    if(bootT>2.2){ state='title'; }
+  }
+  pollGamepad();
+  step(dt);
+  render(t);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

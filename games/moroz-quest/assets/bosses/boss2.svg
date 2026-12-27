@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- БОСС 2: «ЛЕДЯНОЙ КОРОЛЬ» — повелитель снежных глубин. Анимированный SVG (SMIL). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    <radialGradient id="aura2" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#5c5cff" stop-opacity="0.5"/>
+      <stop offset="70%" stop-color="#0000aa" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <circle cx="120" cy="116" r="102" fill="url(#aura2)">
+    <animate attributeName="opacity" values="0.6;1;0.6" dur="3s" repeatCount="indefinite"/>
+  </circle>
+
+  <!-- ледяные лучи вокруг -->
+  <g stroke="#00ffff" stroke-width="3" opacity="0.8">
+    <line x1="120" y1="8" x2="120" y2="30">
+      <animate attributeName="opacity" values="0.2;1;0.2" dur="1.5s" repeatCount="indefinite"/>
+    </line>
+    <line x1="228" y1="116" x2="206" y2="116">
+      <animate attributeName="opacity" values="1;0.2;1" dur="1.5s" repeatCount="indefinite"/>
+    </line>
+    <line x1="12" y1="116" x2="34" y2="116">
+      <animate attributeName="opacity" values="0.2;1;0.2" dur="1.5s" begin="0.5s" repeatCount="indefinite"/>
+    </line>
+    <line x1="120" y1="224" x2="120" y2="202">
+      <animate attributeName="opacity" values="1;0.2;1" dur="1.5s" begin="0.5s" repeatCount="indefinite"/>
+    </line>
+  </g>
+
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="0 0; 0 -6; 0 0" dur="2.2s" repeatCount="indefinite"/>
+
+    <!-- мантия -->
+    <path d="M120 60 L60 96 L52 196 L120 216 L188 196 L180 96 Z" fill="#0000cc"/>
+    <path d="M120 70 L72 100 L66 188 L120 204 L174 188 L168 100 Z" fill="#0044ff"/>
+    <!-- снежный узор на мантии -->
+    <g fill="#00ffff">
+      <rect x="112" y="120" width="16" height="4"/>
+      <rect x="118" y="112" width="4" height="20"/>
+      <rect x="104" y="156" width="32" height="4"/>
+      <rect x="118" y="148" width="4" height="20"/>
+    </g>
+
+    <!-- голова -->
+    <rect x="94" y="52" width="52" height="48" fill="#aaddff"/>
+    <!-- борода-сосульки -->
+    <g fill="#ffffff">
+      <path d="M96 88 L144 88 L138 118 L132 104 L126 122 L120 104 L114 122 L108 104 L102 118 Z">
+        <animate attributeName="d" dur="2s" repeatCount="indefinite"
+          values="M96 88 L144 88 L138 118 L132 104 L126 122 L120 104 L114 122 L108 104 L102 118 Z;
+                  M96 88 L144 88 L140 114 L132 102 L126 118 L120 102 L114 118 L108 102 L100 114 Z;
+                  M96 88 L144 88 L138 118 L132 104 L126 122 L120 104 L114 122 L108 104 L102 118 Z"/>
+      </path>
+    </g>
+    <!-- корона -->
+    <path d="M92 52 L92 30 L104 44 L120 24 L136 44 L148 30 L148 52 Z" fill="#ffff00"/>
+    <circle cx="120" cy="34" r="5" fill="#ff0000">
+      <animate attributeName="fill" values="#ff0000;#ffff00;#ff0000" dur="1.2s" repeatCount="indefinite"/>
+    </circle>
+
+    <!-- глаза-кристаллы -->
+    <rect x="102" y="66" width="10" height="8" fill="#0000ff">
+      <animate attributeName="fill" values="#0000ff;#00ffff;#0000ff" dur="2s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="128" y="66" width="10" height="8" fill="#0000ff">
+      <animate attributeName="fill" values="#0000ff;#00ffff;#0000ff" dur="2s" repeatCount="indefinite"/>
+    </rect>
+
+    <!-- руки-лыжи -->
+    <rect x="52" y="120" width="20" height="10" fill="#aaddff">
+      <animate attributeName="y" values="120;110;120" dur="1.6s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="168" y="120" width="20" height="10" fill="#aaddff">
+      <animate attributeName="y" values="120;130;120" dur="1.6s" repeatCount="indefinite"/>
+    </rect>
+    <!-- ледяной меч -->
+    <g>
+      <animateTransform attributeName="transform" type="rotate" values="-8 178 125; 10 178 125; -8 178 125" dur="1.8s" repeatCount="indefinite"/>
+      <rect x="174" y="70" width="8" height="60" fill="#00ffff"/>
+      <path d="M170 70 L186 70 L178 52 Z" fill="#ffffff"/>
+    </g>
+  </g>
+
+  <!-- мерцающий иней -->
+  <g fill="#ffffff">
+    <rect x="60" y="200" width="6" height="6">
+      <animate attributeName="opacity" values="0;1;0" dur="1.8s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="176" y="206" width="6" height="6">
+      <animate attributeName="opacity" values="0;1;0" dur="1.8s" begin="0.9s" repeatCount="indefinite"/>
+    </rect>
+  </g>
+</svg>

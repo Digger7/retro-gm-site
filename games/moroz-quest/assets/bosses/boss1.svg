@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- БОСС 1: «МЕТЕЛИЦА» — королева вьюг. Анимированный SVG (SMIL), внедряется в игру. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    <radialGradient id="aura1" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#00ffff" stop-opacity="0.55"/>
+      <stop offset="70%" stop-color="#0055ff" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- пульсирующая аура вьюги -->
+  <circle cx="120" cy="112" r="104" fill="url(#aura1)">
+    <animate attributeName="r" values="96;112;96" dur="2.4s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0.7;1;0.7" dur="2.4s" repeatCount="indefinite"/>
+  </circle>
+
+  <!-- вращающиеся снежинки-искры -->
+  <g>
+    <animateTransform attributeName="transform" type="rotate" from="0 120 112" to="360 120 112" dur="7s" repeatCount="indefinite"/>
+    <g fill="#ffffff">
+      <rect x="116" y="14" width="8" height="8"/>
+      <rect x="212" y="108" width="8" height="8"/>
+      <rect x="116" y="204" width="8" height="8"/>
+      <rect x="20" y="108" width="8" height="8"/>
+    </g>
+    <g fill="#00ffff">
+      <rect x="188" y="44" width="6" height="6"/>
+      <rect x="46" y="44" width="6" height="6"/>
+      <rect x="188" y="180" width="6" height="6"/>
+      <rect x="46" y="180" width="6" height="6"/>
+    </g>
+  </g>
+
+  <!-- тело: качание вверх-вниз -->
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="0 0; 0 -8; 0 0" dur="1.8s" repeatCount="indefinite"/>
+
+    <!-- плащ-вьюга -->
+    <path d="M120 40 C70 52 46 96 52 150 C58 196 92 216 120 216 C148 216 182 196 188 150 C194 96 170 52 120 40 Z" fill="#0044cc"/>
+    <path d="M120 52 C82 62 62 100 66 146 C70 184 96 202 120 202 C144 202 170 184 174 146 C178 100 158 62 120 52 Z" fill="#0088ff"/>
+
+    <!-- кружение плаща по краям -->
+    <path d="M52 150 Q36 168 44 190 Q56 178 62 162 Z" fill="#00ffff">
+      <animate attributeName="d" dur="1.2s" repeatCount="indefinite"
+        values="M52 150 Q36 168 44 190 Q56 178 62 162 Z;
+                M52 150 Q30 160 40 186 Q58 180 62 162 Z;
+                M52 150 Q36 168 44 190 Q56 178 62 162 Z"/>
+    </path>
+    <path d="M188 150 Q204 168 196 190 Q184 178 178 162 Z" fill="#00ffff">
+      <animate attributeName="d" dur="1.2s" repeatCount="indefinite"
+        values="M188 150 Q204 168 196 190 Q184 178 178 162 Z;
+                M188 150 Q210 160 200 186 Q182 180 178 162 Z;
+                M188 150 Q204 168 196 190 Q184 178 178 162 Z"/>
+    </path>
+
+    <!-- голова -->
+    <circle cx="120" cy="86" r="30" fill="#ffffff"/>
+    <!-- шапка-шлейка вьюги -->
+    <path d="M92 78 Q120 30 148 78 Q134 66 120 66 Q106 66 92 78 Z" fill="#00ffff"/>
+    <circle cx="120" cy="42" r="7" fill="#ffffff">
+      <animate attributeName="r" values="6;8;6" dur="1s" repeatCount="indefinite"/>
+    </circle>
+
+    <!-- светящиеся глаза -->
+    <rect x="106" y="82" width="8" height="8" fill="#0000ff">
+      <animate attributeName="fill" values="#0000ff;#00ffff;#0000ff" dur="1.6s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="126" y="82" width="8" height="8" fill="#0000ff">
+      <animate attributeName="fill" values="#0000ff;#00ffff;#0000ff" dur="1.6s" repeatCount="indefinite"/>
+    </rect>
+    <!-- рот-крик -->
+    <ellipse cx="120" cy="100" rx="7" ry="5" fill="#000044">
+      <animate attributeName="ry" values="3;6;3" dur="2s" repeatCount="indefinite"/>
+    </ellipse>
+
+    <!-- руки-вихри -->
+    <rect x="66" y="120" width="18" height="10" fill="#00ffff">
+      <animate attributeName="y" values="120;112;120" dur="1.4s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="156" y="120" width="18" height="10" fill="#00ffff">
+      <animate attributeName="y" values="120;128;120" dur="1.4s" repeatCount="indefinite"/>
+    </rect>
+  </g>
+
+  <!-- падающий снег вокруг -->
+  <g fill="#ffffff" opacity="0.9">
+    <rect x="70" y="0" width="4" height="4">
+      <animate attributeName="y" values="-4;236" dur="3.2s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="150" y="0" width="4" height="4">
+      <animate attributeName="y" values="-4;236" dur="2.6s" begin="0.8s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="200" y="0" width="4" height="4">
+      <animate attributeName="y" values="-4;236" dur="3.8s" begin="1.5s" repeatCount="indefinite"/>
+    </rect>
+  </g>
+</svg>

@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- БОСС 6: «ХОЗЯИН МЕТЕЛИ» — повелитель круговых вьюг. Анимированный SVG (SMIL). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    <radialGradient id="aura6" cx="50%" cy="50%" r="60%">
+      <stop offset="0%" stop-color="#00ffff" stop-opacity="0.5"/>
+      <stop offset="60%" stop-color="#0044ff" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- вихрь: вращающиеся спирали-кольца -->
+  <g fill="none">
+    <circle cx="120" cy="120" r="100" stroke="#00ffff" stroke-width="5" stroke-dasharray="30 40" opacity="0.7">
+      <animateTransform attributeName="transform" type="rotate" from="0 120 120" to="360 120 120" dur="4s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="120" cy="120" r="78" stroke="#00aaff" stroke-width="5" stroke-dasharray="24 30" opacity="0.8">
+      <animateTransform attributeName="transform" type="rotate" from="360 120 120" to="0 120 120" dur="3s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="120" cy="120" r="56" stroke="#ffffff" stroke-width="4" stroke-dasharray="16 22">
+      <animateTransform attributeName="transform" type="rotate" from="0 120 120" to="360 120 120" dur="2s" repeatCount="indefinite"/>
+    </circle>
+  </g>
+  <circle cx="120" cy="120" r="104" fill="url(#aura6)">
+    <animate attributeName="opacity" values="0.7;1;0.7" dur="2s" repeatCount="indefinite"/>
+  </circle>
+
+  <!-- фигура хозяина в центре вихря -->
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="0 0;0 -5;0 0" dur="1.6s" repeatCount="indefinite"/>
+    <!-- плащ -->
+    <rect x="88" y="104" width="64" height="72" fill="#0000aa"/>
+    <rect x="76" y="140" width="88" height="40" fill="#0000aa"/>
+    <rect x="96" y="120" width="48" height="8" fill="#0044ff"/>
+    <!-- руки-вихри -->
+    <rect x="64" y="112" width="24" height="12" fill="#0000aa"/>
+    <rect x="152" y="112" width="24" height="12" fill="#0000aa"/>
+    <g fill="#ffffff">
+      <rect x="52" y="108" width="10" height="10">
+        <animate attributeName="opacity" values="0.2;1;0.2" dur="0.9s" repeatCount="indefinite"/>
+      </rect>
+      <rect x="178" y="108" width="10" height="10">
+        <animate attributeName="opacity" values="0.2;1;0.2" dur="0.9s" repeatCount="indefinite" begin="0.45s"/>
+      </rect>
+    </g>
+    <!-- голова в шлеме-вьюге -->
+    <rect x="96" y="64" width="48" height="44" fill="#0000aa"/>
+    <rect x="104" y="56" width="32" height="12" fill="#0044ff"/>
+    <rect x="104" y="76" width="12" height="10" fill="#00ffff">
+      <animate attributeName="fill" values="#00ffff;#ffffff;#00ffff" dur="1.2s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="124" y="76" width="12" height="10" fill="#00ffff">
+      <animate attributeName="fill" values="#00ffff;#ffffff;#00ffff" dur="1.2s" repeatCount="indefinite" begin="0.6s"/>
+    </rect>
+    <rect x="112" y="94" width="16" height="6" fill="#aaeeff"/>
+  </g>
+
+  <!-- снежинки-искры по орбите -->
+  <g>
+    <animateTransform attributeName="transform" type="rotate" from="0 120 120" to="-360 120 120" dur="5s" repeatCount="indefinite"/>
+    <g fill="#ffffff">
+      <rect x="116" y="20" width="8" height="8"/>
+      <rect x="212" y="116" width="8" height="8"/>
+      <rect x="116" y="212" width="8" height="8"/>
+      <rect x="20" y="116" width="8" height="8"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PAC-MAN · ZX Spectrum</title>
+<style>
+  html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}
+  body{display:flex;align-items:center;justify-content:center}
+  canvas{image-rendering:pixelated;image-rendering:crisp-edges;background:#000}
+</style>
+</head>
+<body>
+<canvas id="c" width="256" height="192"></canvas>
+<script>
+"use strict";
+/* ============================================================
+   PAC-MAN в стиле ZX Spectrum 48K — один файл, без внешних ресурсов
+   Управление: стрелки / WASD / свайп · P — пауза · M — звук · R — рестарт
+   ============================================================ */
+
+const W = 256, H = 192;
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+/* ---------- Палитра ZX Spectrum (INK 0..15) ---------- */
+const P = ['#000000','#d80000','#00d800','#d8d800','#0000d8','#d800d8','#00d8d8','#d8d8d8',
+           '#000000','#ff0000','#00ff00','#ffff00','#0000ff','#ff00ff','#00ffff','#ffffff'];
+
+/* ---------- Шрифт 5x7 ---------- */
+const FONT = {
+ 'A':['.###.','#...#','#...#','#####','#...#','#...#','#...#'],
+ 'B':['####.','#...#','#...#','####.','#...#','#...#','####.'],
+ 'C':['.###.','#...#','#....','#....','#....','#...#','.###.'],
+ 'D':['####.','#...#','#...#','#...#','#...#','#...#','####.'],
+ 'E':['#####','#....','#....','####.','#....','#....','#####'],
+ 'F':['#####','#....','#....','####.','#....','#....','#....'],
+ 'G':['.###.','#...#','#....','#.###','#...#','#...#','.###.'],
+ 'H':['#...#','#...#','#...#','#####','#...#','#...#','#...#'],
+ 'I':['#####','..#..','..#..','..#..','..#..','..#..','#####'],
+ 'J':['..###','...#.','...#.','...#.','#..#.','#..#','.##..'],
+ 'K':['#...#','#..#.','#.#..','##...','#.#..','#..#.','#...#'],
+ 'L':['#....','#....','#....','#....','#....','#....','#####'],
+ 'M':['#...#','##.##','#.#.#','#.#.#','#...#','#...#','#...#'],
+ 'N':['#...#','##..#','#.#.#','#..##','#...#','#...#','#...#'],
+ 'O':['.###.','#...#','#...#','#...#','#...#','#...#','.###.'],
+ 'P':['####.','#...#','#...#','####.','#....','#....','#....'],
+ 'Q':['.###.','#...#','#...#','#...#','#.#.#','#..#.','.##.#'],
+ 'R':['####.','#...#','#...#','####.','#.#..','#..#.','#...#'],
+ 'S':['.####','#....','#....','.###.','....#','....#','####.'],
+ 'T':['#####','..#..','..#..','..#..','..#..','..#..','..#..'],
+ 'U':['#...#','#...#','#...#','#...#','#...#','#...#','.###.'],
+ 'V':['#...#','#...#','#...#','#...#','#...#','.#.#.','..#..'],
+ 'W':['#...#','#...#','#...#','#.#.#','#.#.#','##.##','#...#'],
+ 'X':['#...#','#...#','.#.#.','..#..','.#.#.','#...#','#...#'],
+ 'Y':['#...#','#...#','.#.#.','..#..','..#..','..#..','..#..'],
+ 'Z':['#####','....#','...#.','..#..','.#...','#....','#####'],
+ '0':['.###.','#...#','#..##','#.#.#','##..#','#...#','.###.'],
+ '1':['..#..','.##..','..#..','..#..','..#..','..#..','#####'],
+ '2':['.###.','#...#','....#','..##.','.##..','#....','#####'],
+ '3':['####.','....#','.###.','....#','....#','#...#','.###.'],
+ '4':['...#.','..##.','.#.#.','#..#.','#####','...#.','...#.'],
+ '5':['#####','#....','####.','....#','....#','#...#','.###.'],
+ '6':['.###.','#....','#....','####.','#...#','#...#','.###.'],
+ '7':['#####','....#','...#.','..#..','..#..','..#..','..#..'],
+ '8':['.###.','#...#','#...#','.###.','#...#','#...#','.###.'],
+ '9':['.###.','#...#','#...#','.####','....#','....#','.###.'],
+ ' ':['.....','.....','.....','.....','.....','.....','.....'],
+ '-':['.....','.....','.....','#####','.....','.....','.....'],
+ '.':['.....','.....','.....','.....','.....','.##..','.##..'],
+ '!':['..#..','..#..','..#..','..#..','..#..','.....','..#..'],
+ '+':['.....','..#..','..#..','#####','..#..','..#..','.....'],
+ '/':['....#','...#.','...#.','..#..','.#...','.#...','#....']
+};
+
+function text(str,x,y,ink){
+  ctx.fillStyle = P[ink];
+  str = String(str).toUpperCase();
+  for(let i=0;i<str.length;i++){
+    const g = FONT[str[i]] || FONT['?'] || FONT[' '];
+    for(let r=0;r<7;r++){
+      const row=g[r];
+      for(let c=0;c<5;c++) if(row[c]==='#') ctx.fillRect(x+i*6+c,y+r,1,1);
+    }
+  }
+}
+function textW(s){ return String(s).length*6-1; }
+function ctext(s,y,ink){ text(s,Math.round((W-textW(s))/2),y,ink); }
+
+/* ---------- Уровни: 21x21, стены, цвета, скорость ---------- */
+const LEVELS = [
+  { name:'LEVEL 1', wall:4, ghostSpd:0.70, fright:6,
+    maze:[
+    '#####################',
+    '#........#.#........#',
+    '#.##.##.#...#.##.##.#',
+    '#o.#....#...#....#.o#',
+    '#.##.#.###.###.#.##.#',
+    '#....#.........#....#',
+    '#.########.########.#',
+    '#........#.#........#',
+    '#......#.....#......#',
+    '#......###-###......#',
+    '       #     #       ',
+    '#......#######......#',
+    '#....#.#.....#.#....#',
+    '#....#.#.....#.#....#',
+    '#.##.#.#.#.#.#.#.##.#',
+    '#....#.#.....#.#....#',
+    '#o.......#.#.......o#',
+    '#.##.##.#...#.##.##.#',
+    '#........#.#........#',
+    '#.##.##.#...#.##.##.#',
+    '#####################'] },
+  { name:'LEVEL 2', wall:2, ghostSpd:0.78, fright:5,
+    maze:[
+    '#####################',
+    '#o.......#o#.......o#',
+    '#.##.##.#...#.##.##.#',
+    '#..#..#.......#..#..#',
+    '#.##.#.##...##.#.##.#',
+    '#....#.........#....#',
+    '####.#.###.###.#.####',
+    '#.....#..#.#..#.....#',
+    '#......#.....#......#',
+    '#......###-###......#',
+    '       #     #       ',
+    '#......#######......#',
+    '#....#.#.....#.#....#',
+    '#....#.#.....#.#....#',
+    '#.##.#.#.#.#.#.#.##.#',
+    '#....#.#.....#.#....#',
+    '#o.......#.#.......o#',
+    '#.##.##.#...#.##.##.#',
+    '#........#.#........#',
+    '#o.......#o#.......o#',
+    '#####################'] },
+  { name:'LEVEL 3', wall:13, ghostSpd:0.86, fright:4,
+    maze:[
+    '#####################',
+    '#o..#.....#.....#..o#',
+    '#.#.##.#..#..#.##.#.#',
+    '#.#..#.#..#..#.#..#.#',
+    '#.##.#.#..#..#.#.##.#',
+    '#....#.#..#..#.#....#',
+    '#.####.#..#..#.####.#',
+    '#......#..#..#......#',
+    '#......#.....#......#',
+    '#......###-###......#',
+    '       #     #       ',
+    '#......#######......#',
+    '#....#.#.....#.#....#',
+    '#....#.#.....#.#....#',
+    '#.##.#.#.#.#.#.#.##.#',
+    '#....#.#.....#.#....#',
+    '#o.......#.#.......o#',
+    '#.##.##.#...#.##.##.#',
+    '#.#.##.#..#..#.##.#.#',
+    '#o..#.....#.....#..o#',
+    '#####################'] }
+];
+
+/* ---------- Спрайты ---------- */
+const GHOST_FRAMES = [
+  ['..####..','.######','##.##.##','########','########','########','########','#..##..#'],
+  ['..####..','.######','##.##.##','########','########','########','########','.#.#..#.'],
+  ['..####..','.######','##.##.##','########','########','########','########','#..#.#..'],
+  ['..####..','.######','##.##.##','########','########','########','########','..#..##.']
+];
+const HEART = ['.##.##.','#######','#######','.#####.','..###..','..###..','...#...'];
+
+/* ---------- Звук ---------- */
+const AU = {
+  ac:null, master:null, muted:false,
+  ensure(){
+    if(!this.ac){
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return;
+      this.ac = new AC();
+      this.master = this.ac.createGain();
+      this.master.gain.value = 0.5;
+      this.master.connect(this.ac.destination);
+    }
+    if(this.ac.state === 'suspended') this.ac.resume();
+  },
+  tone(f,dur,type,vol,slideTo){
+    if(!this.ac || this.muted) return;
+    const t=this.ac.currentTime;
+    const o=this.ac.createOscillator(), g=this.ac.createGain();
+    o.type=type; o.frequency.setValueAtTime(f,t);
+    if(slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20,slideTo),t+dur);
+    g.gain.setValueAtTime(vol,t);
+    g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    o.connect(g); g.connect(this.master);
+    o.start(t); o.stop(t+dur+0.03);
+  },
+  noise(dur,vol,freq){
+    if(!this.ac || this.muted) return;
+    const t=this.ac.currentTime;
+    const n=Math.floor(this.ac.sampleRate*dur);
+    const buf=this.ac.createBuffer(1,n,this.ac.sampleRate);
+    const d=buf.getChannelData(0);
+    for(let i=0;i<n;i++) d[i]=Math.random()*2-1;
+    const src=this.ac.createBufferSource(); src.buffer=buf;
+    const f=this.ac.createBiquadFilter(); f.type='lowpass'; f.frequency.value=freq;
+    const g=this.ac.createGain();
+    g.gain.setValueAtTime(vol,t);
+    g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    src.connect(f); f.connect(g); g.connect(this.master);
+    src.start(t);
+  },
+  waka(alt){ this.tone(alt?430:570,0.08,'square',0.15, alt?570:430); },
+  power(){ this.tone(180,0.4,'square',0.2,950); },
+  eatGhost(){ this.tone(280,0.45,'sawtooth',0.25,1700); },
+  fruit(){ this.tone(880,0.1,'triangle',0.3,1320); setTimeout(()=>this.tone(1320,0.14,'triangle',0.3,1760),100); },
+  death(){
+    for(let i=0;i<9;i++) setTimeout(()=>this.tone(880-i*85,0.15,'square',0.22),i*125);
+    setTimeout(()=>this.noise(0.5,0.18,800),9*125+100);
+  },
+  levelUp(){ [523,659,784,1047,1319,1568].forEach((f,i)=>setTimeout(()=>this.tone(f,0.16,'square',0.22),i*130)); },
+  extra(){ this.tone(1047,0.09,'square',0.25); setTimeout(()=>this.tone(1568,0.18,'square',0.25),90); },
+  siren(step,fright){
+    if(fright) this.tone(280+(step%4)*70,0.06,'triangle',0.07);
+    else this.tone(110+(step%10)*24,0.07,'sawtooth',0.045);
+  }
+};
+
+/* Музыка: чиптюн-луп на интервалах */
+const MUSIC = {
+  timer:null, step:0,
+  bass:[110,0,110,0,131,0,110,0, 98,0,98,0,110,0,165,0],
+  lead:[440,0,415,0,440,0,330,0, 262,0,294,0,349,0,330,0,
+        440,0,415,0,440,0,330,0, 262,0,294,0,349,0,392,0],
+  start(){
+    if(this.timer || !AU.ac) return;
+    this.step=0;
+    this.timer=setInterval(()=>{
+      if(AU.muted) return;
+      const i=this.step%32;
+      const b=this.bass[i%16]; if(b) AU.tone(b,0.15,'triangle',0.09);
+      const l=this.lead[i]; if(l) AU.tone(l,0.11,'square',0.045);
+      this.step++;
+    },165);
+  },
+  stop(){ if(this.timer){ clearInterval(this.timer); this.timer=null; } }
+};
+
+/* ---------- Состояние ---------- */
+const TILE=8, MW=21, MH=21;
+const OX=(W-MW*TILE)>>1, OY=20;
+const DIRS=[[1,0],[0,1],[-1,0],[0,-1]];
+const GHOST_COLORS=[9,11,14,10];
+const FRUIT_COLORS=[3,6,13,9,10];
+
+let state='boot', stateT=0, paused=false;
+let level=0, score=0, hi=0, lives=3, extraGiven=false;
+let grid=[], pelletsLeft=0;
+let pac={x:0,y:0,dir:2,next:2,anim:0,acc:0};
+let ghosts=[], fright=0, combo=0;
+let fruits=[], sirenAcc=0, sirenStep=0, wakaAlt=false;
+let msg='', msgT=0, bootT=0, levelStartT=0;
+let ghostsEatenThisLevel=0;
+
+try{ hi=parseInt(localStorage.getItem('zxpac-hi')||'0',10)||0; }catch(e){}
+
+function loadLevel(n){
+  const L=LEVELS[n%LEVELS.length];
+  grid=L.maze.map(r=>r.split(''));
+  pelletsLeft=0;
+  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){
+    const c=grid[y][x];
+    if(c==='.'||c==='o') pelletsLeft++;
+  }
+  pac.x=10*TILE+4; pac.y=16*TILE+4; pac.dir=2; pac.next=2; pac.acc=0; pac.anim=0;
+  ghosts=[];
+  const home=[[10*TILE+4,9*TILE+4],[8*TILE+4,10*TILE+4],[12*TILE+4,10*TILE+4],[10*TILE+4,10*TILE+4]];
+  for(let i=0;i<4;i++){
+    ghosts.push({x:home[i][0],y:home[i][1],dir:0,home:i,mode:'house',acc:0,
+                release:i===0?0:(i===1?3:(i===2?6:9)),eaten:false,isGhost:true});
+  }
+  fright=0; combo=0; ghostsEatenThisLevel=0;
+  fruits=[]; msg=''; msgT=0; fruitsSpawned=false;
+  state='ready'; stateT=0; levelStartT=0;
+  MUSIC.start();
+}
+
+function tileChar(gx,gy){
+  if(gx<0||gx>=MW||gy<0||gy>=MH) return '#';
+  return grid[gy][gx];
+}
+function solid(c,forGhost){
+  if(c==='#') return true;
+  if(c==='-') return !forGhost;
+  return false;
+}
+function cellCenter(e){
+  return {cx:(Math.floor(e.x/TILE)<<3)+4, cy:(Math.floor(e.y/TILE)<<3)+4};
+}
+function atCenter(e){
+  const {cx,cy}=cellCenter(e);
+  return Math.abs(e.x-cx)<0.6 && Math.abs(e.y-cy)<0.6;
+}
+
+/* Движение по сетке: 1 пиксель за шаг, повороты только в центре клетки */
+function stepMove(e,speed){
+  e.acc+=speed;
+  let moved=false;
+  while(e.acc>=1){
+    e.acc-=1;
+    const {cx,cy}=cellCenter(e);
+    const gx=Math.floor(e.x/TILE), gy=Math.floor(e.y/TILE);
+    const horizontal=(e.dir===0||e.dir===2);
+    // в центре клетки — можно менять направление
+    if(Math.abs(e.x-cx)<0.6 && Math.abs(e.y-cy)<0.6){
+      e.x=cx; e.y=cy;
+      if(e.next!==undefined && e.next!==null && e.next>=0 && e.next!==e.dir){
+        const nx=e.x+DIRS[e.next][0], ny=e.y+DIRS[e.next][1];
+        if(!solid(tileChar(Math.floor(nx/TILE),Math.floor(ny/TILE)),e.isGhost)) e.dir=e.next;
+      }
+      if(e.isGhost && e.mode!=='eaten'){
+        e.dir=ghostChooseDir(e);
+      }
+    } else {
+      // не в центре, но упрёрся в стену — разрешить поворот, чтобы не застрять у стены
+      const aheadX=e.x+DIRS[e.dir][0], aheadY=e.y+DIRS[e.dir][1];
+      if(solid(tileChar(Math.floor(aheadX/TILE),Math.floor(aheadY/TILE)),e.isGhost)){
+        if(e.next!==undefined && e.next!==null && e.next>=0 && e.next!==e.dir){
+          const nx=e.x+DIRS[e.next][0], ny=e.y+DIRS[e.next][1];
+          if(!solid(tileChar(Math.floor(nx/TILE),Math.floor(ny/TILE)),e.isGhost)){
+            e.dir=e.next; e.x=cx; e.y=cy;
+          }
+        }
+      }
+    }
+    // туннели: строка 10 открыта по краям
+    let nx=e.x+DIRS[e.dir][0], ny=e.y+DIRS[e.dir][1];
+    if(e.y===10*TILE+4 && (e.dir===0||e.dir===2)){
+      if(nx<2){ e.x=MW*TILE-2; moved=true; continue; }
+      if(nx>MW*TILE-2){ e.x=2; moved=true; continue; }
+    }
+    if(solid(tileChar(Math.floor(nx/TILE),Math.floor(ny/TILE)),e.isGhost)){
+      // упрись в стену: остановиться на месте (без отката к центру,
+      // иначе дёргание взад-вперёд у стены)
+      return moved;
+    }
+    e.x=nx; e.y=ny; moved=true;
+  }
+  return moved;
+}
+
+/* ---------- ИИ призраков ---------- */
+function ghostTarget(g){
+  if(g.mode==='eaten') return {x:10*TILE+4,y:9*TILE+4};
+  const h=g.home;
+  if(h===0) return {x:pac.x,y:pac.y};                       // Blinky — прямое преследование
+  if(h===1){                                                  // Pinky — на 4 клетки впереди
+    return {x:pac.x+DIRS[pac.dir][0]*4*TILE, y:pac.y+DIRS[pac.dir][1]*4*TILE};
+  }
+  if(h===2){                                                  // Inky — вокруг Blinky
+    const b=ghosts[0];
+    return {x:2*pac.x-b.x, y:2*pac.y-b.y};
+  }
+  const dx=g.x-pac.x, dy=g.y-pac.y;                          // Clyde — трусливый
+  if(dx*dx+dy*dy > 100*TILE*TILE/16) return {x:pac.x,y:pac.y};
+  return {x:TILE+4,y:MH*TILE-4};
+}
+function ghostChooseDir(g){
+  const rev=(g.dir+2)%4;
+  const opts=[];
+  for(let d=0;d<4;d++){
+    if(d===rev) continue;
+    const nx=g.x+DIRS[d][0]*TILE, ny=g.y+DIRS[d][1]*TILE;
+    // free/fright-призраки не возвращаются в дом через ворота
+    if((g.mode==='free'||g.mode==='fright')&&Math.floor(nx/TILE)===10&&Math.floor(ny/TILE)===9) continue;
+    if(!solid(tileChar(Math.floor(nx/TILE),Math.floor(ny/TILE)),true)) opts.push(d);
+  }
+  // в тупике разрешаем разворот, иначе призрак застревает в стене
+  if(opts.length===0){
+    for(let d=0;d<4;d++){
+      if(d===rev) continue;
+      const nx=g.x+DIRS[d][0]*TILE, ny=g.y+DIRS[d][1]*TILE;
+      if(!solid(tileChar(Math.floor(nx/TILE),Math.floor(ny/TILE)),true)) opts.push(d);
+    }
+  }
+  if(opts.length===0) return rev;
+  if(g.mode==='fright') return opts[(Math.random()*opts.length)|0];
+  const t=ghostTarget(g);
+  let best=opts[0], bd=Infinity;
+  for(const d of opts){
+    const nx=g.x+DIRS[d][0]*TILE, ny=g.y+DIRS[d][1]*TILE;
+    const dd=(nx-t.x)*(nx-t.x)+(ny-t.y)*(ny-t.y);
+    if(dd<bd){bd=dd;best=d;}
+  }
+  return best;
+}
+
+function updateGhost(g,dt,L){
+  if(g.mode==='house'){
+    g.release-=dt;
+    g.y=10*TILE+4+Math.sin(stateT*5+g.home*2)*3;
+    if(g.release<=0){ g.mode='out'; }
+    return;
+  }
+  if(g.mode==='out'){
+    // подняться к воротам и выйти наружу
+    const gateY=9*TILE+4;
+    if(g.y>gateY+0.5){ g.y-=L.ghostSpd*1.2*dt*60; g.x=10*TILE+4; }
+    else { g.y=gateY; g.x=10*TILE+4; g.dir=3; g.mode='free'; }
+    return;
+  }
+  if(g.mode==='eaten'){
+    const tgt=ghostTarget(g);
+    if(Math.abs(g.x-tgt.x)<2 && Math.abs(g.y-tgt.y)<2){
+      g.mode='house'; g.release=1.5; g.eaten=false;
+      g.x=10*TILE+4; g.y=10*TILE+4;
+      return;
+    }
+    // простое движение к дому по осям
+    const dx=tgt.x-g.x, dy=tgt.y-g.y;
+    if(Math.abs(dx)>Math.abs(dy)) g.dir = dx>0?0:2; else g.dir = dy>0?1:3;
+    g.x+=Math.sign(dx)*Math.min(Math.abs(dx),120*dt);
+    g.y+=Math.sign(dy)*Math.min(Math.abs(dy),120*dt);
+    return;
+  }
+  // free / fright
+  const spd = g.mode==='fright' ? L.ghostSpd*0.55 : L.ghostSpd;
+  stepMove(g,spd*dt*60);
+  // страховка: если призрак упёрся в стену и не может двигаться — развернуть его
+  if(g.mode==='free' || g.mode==='fright'){
+    const {cx,cy}=cellCenter(g);
+    if(Math.abs(g.x-cx)<0.6 && Math.abs(g.y-cy)<0.6){
+      const rev=(g.dir+2)%4;
+      const nx=g.x+DIRS[g.dir][0], ny=g.y+DIRS[g.dir][1];
+      if(solid(tileChar(Math.floor(nx/TILE),Math.floor(ny/TILE)),true)){
+        g.dir=rev;
+        g.x=cx; g.y=cy;
+      }
+    }
+  }
+}
+
+/* ---------- Обновление ---------- */
+function update(dt){
+  stateT+=dt;
+  if(state==='boot'){ bootT+=dt; if(bootT>2.4){ state='title'; stateT=0; } return; }
+  if(state==='title') return;
+
+  if(state==='ready'){
+    if(stateT>2.0){ state='play'; stateT=0; }
+    return;
+  }
+  if(state==='play'){
+    const L=LEVELS[level%LEVELS.length];
+    pac.anim+=dt*9;
+    stepMove(pac,(L.pacSpd||0.95)*dt*60);
+    // съедаем пеллет
+    const gx=Math.floor(pac.x/TILE), gy=Math.floor(pac.y/TILE);
+    const cell=tileChar(gx,gy);
+    if(cell==='.'||cell==='o'){
+      grid[gy][gx]=' ';
+      pelletsLeft--;
+      score += cell==='o'?50:10;
+      if(cell==='o'){
+        fright=L.fright; combo=0;
+        AU.power();
+        for(const g of ghosts) if(g.mode==='free') g.mode='fright';
+      } else { wakaAlt=!wakaAlt; AU.waka(wakaAlt); }
+      if(score>=3000 && !extraGiven){ extraGiven=true; lives++; AU.extra(); msg='EXTRA LIFE!'; msgT=2; }
+      if(pelletsLeft===0){
+        state='clear'; stateT=0;
+        AU.levelUp(); MUSIC.stop();
+        if(score>hi){ hi=score; try{localStorage.setItem('zxpac-hi',''+hi);}catch(e){} }
+        return;
+      }
+    }
+    // фрукты
+    for(const f of fruits){
+      if(f.taken) continue;
+      f.life-=dt;
+      if(f.life<=0){ f.taken=true; continue; }
+      if(Math.abs(f.x-pac.x)<6 && Math.abs(f.y-pac.y)<6){
+        f.taken=true; score+=f.val; AU.fruit();
+        msg='+'+f.val; msgT=1.5;
+      }
+    }
+    if(fruits.length===0 && pelletsLeft<=14 && pelletsLeft>=8 && !fruitsSpawned){
+      fruitsSpawned=true;
+      fruits.push({x:10*TILE+4,y:12*TILE+4,val:100*(level+1),
+                   color:FRUIT_COLORS[level%FRUIT_COLORS.length],taken:false,life:14});
+    }
+    // fright таймер
+    if(fright>0){
+      fright-=dt;
+      if(fright<=0){ for(const g of ghosts) if(g.mode==='fright') g.mode='free'; }
+    }
+    // призраки
+    for(const g of ghosts){
+      updateGhost(g,dt,L);
+      if(Math.abs(g.x-pac.x)<6 && Math.abs(g.y-pac.y)<6){
+        if(g.mode==='fright'){
+          g.mode='eaten'; combo++; ghostsEatenThisLevel++;
+          const pts=200<<Math.min(combo-1,3);
+          score+=pts; msg=''+pts; msgT=1.2;
+          AU.eatGhost();
+        } else if(g.mode==='free' || g.mode==='out'){
+          state='died'; stateT=0;
+          AU.death(); MUSIC.stop();
+          return;
+        }
+      }
+    }
+    // фоновая сирена
+    sirenAcc+=dt*7;
+    if(sirenAcc>=1){ sirenAcc=0; AU.siren(sirenStep++, fright>0); }
+    if(msgT>0) msgT-=dt;
+    return;
+  }
+  if(state==='died'){
+    if(stateT>2.6){
+      lives--;
+      if(lives<0){
+        state='gameover'; stateT=0;
+        if(score>hi){ hi=score; try{localStorage.setItem('zxpac-hi',''+hi);}catch(e){} }
+      } else loadLevel(level);
+    }
+    return;
+  }
+  if(state==='clear'){
+    if(stateT>3){ level++; loadLevel(level); }
+    return;
+  }
+  if(state==='gameover'){
+    if(stateT>5){ state='title'; stateT=0; }
+    return;
+  }
+}
+let fruitsSpawned=false;
+
+/* ---------- Отрисовка ---------- */
+function drawMaze(){
+  const L=LEVELS[level%LEVELS.length];
+  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){
+    const c=grid[y][x];
+    const px=OX+x*TILE, py=OY+y*TILE;
+    if(c==='#'){
+      ctx.fillStyle=P[L.wall];
+      ctx.fillRect(px+1,py+1,6,6);
+      const up=y>0&&grid[y-1][x]==='#', dn=y<MH-1&&grid[y+1][x]==='#';
+      const lf=x>0&&grid[y][x-1]==='#', rt=x<MW-1&&grid[y][x+1]==='#';
+      if(up)ctx.fillRect(px+2,py,4,2);
+      if(dn)ctx.fillRect(px+2,py+6,4,2);
+      if(lf)ctx.fillRect(px,py+2,2,4);
+      if(rt)ctx.fillRect(px+6,py+2,2,4);
+    } else if(c==='-'){
+      ctx.fillStyle=P[7];
+      ctx.fillRect(px,py+3,8,2);
+    } else if(c==='.'){
+      ctx.fillStyle=P[7];
+      ctx.fillRect(px+3,py+3,2,2);
+    } else if(c==='o'){
+      if(((stateT*3)|0)%2===0){
+        ctx.fillStyle=P[11];
+        ctx.fillRect(px+2,py+2,4,4);
+      }
+    }
+  }
+}
+
+function drawPac(){
+  const px=OX+pac.x, py=OY+pac.y;
+  const ph=(pac.anim|0)%4;
+  const open = ph===2?3:(ph===0?1:0);
+  ctx.fillStyle=P[11];
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+    // окружность радиуса ~3.5
+    const dx=c-3.5, dy=r-3.5;
+    if(dx*dx+dy*dy>12.5) continue;
+    let cut=false;
+    if(open>0){
+      if(pac.dir===0 && dx>0 && Math.abs(dy)<open+dx*0.4) cut=true;
+      if(pac.dir===2 && dx<0 && Math.abs(dy)<open-dx*0.4) cut=true;
+      if(pac.dir===1 && dy>0 && Math.abs(dx)<open+dy*0.4) cut=true;
+      if(pac.dir===3 && dy<0 && Math.abs(dx)<open-dy*0.4) cut=true;
+    }
+    if(!cut) ctx.fillRect(px-4+c,py-4+r,1,1);
+  }
+}
+
+function drawGhosts(){
+  const f=GHOST_FRAMES[((stateT*6)|0)%4];
+  for(const g of ghosts){
+    let color;
+    if(g.mode==='eaten') color=7;
+    else if(g.mode==='fright') color=(fright<1.8&&((stateT*6)|0)%2===0)?15:12;
+    else color=GHOST_COLORS[g.home];
+    ctx.fillStyle=P[color];
+    for(let r=0;r<8;r++)for(let c=0;c<8;c++)
+      if(f[r][c]==='#') ctx.fillRect(OX+g.x-4+c,OY+g.y-4+r,1,1);
+    if(g.mode!=='eaten'){
+      ctx.fillStyle=P[15];
+      const dx=DIRS[g.dir][0], dy=DIRS[g.dir][1];
+      ctx.fillRect(OX+g.x-2+dx,OY+g.y-2+dy,1,1);
+      ctx.fillRect(OX+g.x+1+dx,OY+g.y-2+dy,1,1);
+    }
+  }
+}
+
+function drawFruit(){
+  for(const f of fruits){
+    if(f.taken) continue;
+    const px=OX+f.x, py=OY+f.y;
+    ctx.fillStyle=P[f.color];
+    ctx.fillRect(px-2,py-2,5,5);
+    ctx.fillStyle=P[10];
+    ctx.fillRect(px-1,py-4,2,2);
+  }
+}
+
+function drawHUD(){
+  text('SCORE',2,2,7);
+  text(''+score,2,10,11);
+  text('HI',100,2,7);
+  text(''+hi,100,10,11);
+  text(LEVELS[level%LEVELS.length].name,158,2,14);
+  for(let i=0;i<Math.min(lives,4);i++){
+    ctx.fillStyle=P[9];
+    for(let r=0;r<HEART.length;r++)for(let c=0;c<7;c++)
+      if(HEART[r][c]==='#') ctx.fillRect(214+i*9+c,3+r,1,1);
+  }
+  if(msgT>0&&msg) ctext(msg,12,11);
+}
+
+function drawPlay(){
+  ctx.fillStyle=P[0];
+  ctx.fillRect(0,0,W,H);
+  drawMaze();
+  drawFruit();
+  drawGhosts();
+  if(state!=='died'||stateT<1.4) drawPac();
+  drawHUD();
+  if(state==='ready'){
+    ctx.fillStyle=P[0];
+    ctx.fillRect(OX,OY,MW*TILE,MH*TILE);
+    ctext('GET READY',60,11);
+    ctext('LEVEL '+(level+1),80,14);
+    // нарисовать Pac-Man и призраков для превью
+    drawPacPreview();
+  }
+  if(state==='died'&&stateT>1.2){
+    ctx.fillStyle=P[0];
+    ctx.fillRect(OX,OY,MW*TILE,MH*TILE);
+    ctext('LIFE LOST',60,9);
+  }
+  if(state==='clear'){
+    ctx.fillStyle=P[0];
+    ctx.fillRect(OX,OY,MW*TILE,MH*TILE);
+    ctext('LEVEL CLEAR!',50,10);
+    ctext('GET READY',70,11);
+    if(((stateT*3)|0)%2===0) ctext(''+Math.max(1,3-(stateT|0)),90,14);
+  }
+  if(state==='gameover'){
+    ctx.fillStyle=P[0];
+    ctx.fillRect(0,0,W,H);
+    ctext('GAME  OVER',50,9);
+    ctext('SCORE '+score,70,11);
+    if(score>=hi&&score>0) ctext('NEW HIGH SCORE!',90,14);
+    if(((stateT*2)|0)%2===0) ctext('PRESS ANY KEY OR PAD',130,7);
+  }
+}
+function drawPacPreview(){
+  // статичный Pac-Man слева, призраки справа (как в оригинале)
+  ctx.fillStyle=P[11];
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+    const dx=c-3.5,dy=r-3.5;
+    if(dx*dx+dy*dy>12.5)continue;
+    if(dx>0&&Math.abs(dy)<1.5+dx*0.4)continue;
+    ctx.fillRect(OX+40+c,OY+100+r,1,1);
+  }
+  const f=GHOST_FRAMES[0];
+  const cols=[9,11,14,10];
+  for(let i=0;i<4;i++){
+    ctx.fillStyle=P[cols[i]];
+    for(let r=0;r<8;r++)for(let c=0;c<8;c++)
+      if(f[r][c]==='#') ctx.fillRect(OX+90+i*16+c,OY+100+r,1,1);
+  }
+}
+
+function drawBoot(){
+  ctx.fillStyle=P[0];
+  ctx.fillRect(0,0,W,H);
+  const t=bootT;
+  for(let i=0;i<16;i++){
+    const ph=(t*12)|0;
+    const on=(ph%16===i)||(ph%16===15-i);
+    ctx.fillStyle=P[[3,6,9,12,15,14,10,11,13,5][i%10]];
+    ctx.globalAlpha=on?1:0.2;
+    ctx.fillRect(i*16,0,16,36);
+    ctx.fillRect(i*16,H-36,16,36);
+  }
+  ctx.globalAlpha=1;
+  if(t>0.7){
+    ctext('ZX SPECTRUM 48K',56,7);
+    ctext('PAC-MAN',76,11);
+    ctext('* 1982 *',96,14);
+  }
+  if(t>1.5&&((t*5)|0)%2===0) ctext('LOADING...',126,10);
+}
+
+function drawTitle(){
+  ctx.fillStyle=P[0];
+  ctx.fillRect(0,0,W,H);
+  const pal=[3,6,9,12,15,14,10,11,13,5];
+  for(let i=0;i<32;i++){
+    ctx.fillStyle=P[pal[i%10]];
+    ctx.fillRect(i*8,0,8,8);
+    ctx.fillRect(i*8,H-8,8,8);
+  }
+  for(let j=1;j<23;j++){
+    ctx.fillStyle=P[pal[j%10]];
+    ctx.fillRect(0,j*8,8,8);
+    ctx.fillRect(W-8,j*8,8,8);
+  }
+  ctext('PAC-MAN',30,11);
+  ctext('ZX SPECTRUM EDITION',46,14);
+  // Pac-Man
+  ctx.fillStyle=P[11];
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+    const dx=c-3.5,dy=r-3.5;
+    if(dx*dx+dy*dy>12.5)continue;
+    if(dx>0&&Math.abs(dy)<1.5+dx*0.4)continue;
+    ctx.fillRect(W/2-40+c*2,64+r*2,2,2);
+  }
+  // призраки
+  const f=GHOST_FRAMES[((stateT*4)|0)%4];
+  const cols=[9,11,14,10];
+  for(let i=0;i<4;i++){
+    ctx.fillStyle=P[cols[i]];
+    for(let r=0;r<8;r++)for(let c=0;c<8;c++)
+      if(f[r][c]==='#') ctx.fillRect(W/2-20+i*14+c,66+r*2,2,2);
+  }
+  if(((stateT*2)|0)%2===0) ctext('PRESS ANY KEY / A / START',110,7);
+  ctext('HI '+hi,126,10);
+  ctext('MOVE ARROWS/WASD/PAD',164,6);
+  ctext('P/START PAUSE  M/Y SOUND',176,6);
+}
+
+function render(){
+  if(state==='boot'){ drawBoot(); return; }
+  if(state==='title'){ drawTitle(); return; }
+  drawPlay();
+  if(paused){
+    ctx.fillStyle=P[0];
+    ctx.fillRect(OX+20,OY+60,128,34);
+    ctext('PAUSE',86,11);
+    ctext('P / START - RESUME',99,7);
+  }
+}
+
+/* ---------- Ввод ---------- */
+const KEYDIR={ArrowRight:0,ArrowDown:1,ArrowLeft:2,ArrowUp:3,d:0,s:1,a:2,w:3,D:0,S:1,A:2,W:3};
+function startGame(){
+  score=0; lives=3; level=0; extraGiven=false; fruitsSpawned=false;
+  loadLevel(0);
+}
+window.addEventListener('keydown',e=>{
+  AU.ensure();
+  const k=e.key;
+  if(k==='m'||k==='M'){
+    AU.muted=!AU.muted;
+    if(AU.muted)MUSIC.stop(); else if(state==='play')MUSIC.start();
+    e.preventDefault(); return;
+  }
+  if(state==='boot'){ state='title'; stateT=0; return; }
+  if(state==='title'){ startGame(); return; }
+  if(state==='gameover'){ state='title'; stateT=0; return; }
+  if(k==='p'||k==='P'){ paused=!paused; e.preventDefault(); return; }
+  if(k==='r'||k==='R'){ startGame(); return; }
+  if(KEYDIR[k]!==undefined){ pac.next=KEYDIR[k]; e.preventDefault(); }
+  if(k===' ') e.preventDefault();
+});
+let touchX=0,touchY=0;
+window.addEventListener('touchstart',e=>{
+  AU.ensure();
+  if(state==='boot'){state='title';stateT=0;return;}
+  if(state==='title'){startGame();return;}
+  if(state==='gameover'){state='title';stateT=0;return;}
+  touchX=e.touches[0].clientX; touchY=e.touches[0].clientY;
+},{passive:true});
+window.addEventListener('touchend',e=>{
+  const dx=e.changedTouches[0].clientX-touchX, dy=e.changedTouches[0].clientY-touchY;
+  if(Math.abs(dx)<12&&Math.abs(dy)<12)return;
+  if(Math.abs(dx)>Math.abs(dy)) pac.next=dx>0?0:2;
+  else pac.next=dy>0?1:3;
+},{passive:true});
+
+/* ---------- геймпад ---------- */
+const GP_DEAD=0.3;
+let gpPrev={};
+function pollGamepad(){
+  const pads=(navigator.getGamepads&&navigator.getGamepads())||[];
+  let pad=null;
+  for(const p of pads)if(p&&p.connected){pad=p;break;}
+  if(!pad){gpPrev={};return;}
+  if(!document.hasFocus()){gpPrev={};return;}
+  const prev=gpPrev,cur={};
+  for(let i=0;i<16;i++)cur['b'+i]=pad.buttons.length>i&&pad.buttons[i].pressed;
+  const ax=pad.axes||[];
+  const a0=ax[0]||0,a1=ax[1]||0,a9=ax[9]||0,a10=ax[10]||0;
+  const up=a1<-GP_DEAD||a10<-GP_DEAD||cur.b12;
+  const down=a1>GP_DEAD||a10>GP_DEAD||cur.b13;
+  const left=a0<-GP_DEAD||a9<-GP_DEAD||cur.b14;
+  const right=a0>GP_DEAD||a9>GP_DEAD||cur.b15;
+  cur.a=cur.b0;cur.b=cur.b1;cur.y=cur.b3;cur.start=cur.b9;
+  const edge=n=>cur[n]&&!prev[n];
+  const dir=right?0:down?1:left?2:up?3:-1; // как KEYDIR: 0 право, 1 низ, 2 лево, 3 верх
+  cur.dir=dir;
+  if(state==='boot'||state==='title'||state==='gameover'){
+    // любая кнопка или направление — как «любая клавиша» на клавиатуре
+    if(edge('a')||edge('b')||edge('y')||edge('start')||(dir>=0&&dir!==prev.dir)){
+      AU.ensure();
+      if(state==='boot'){ state='title'; stateT=0; }
+      else if(state==='title') startGame();
+      else{ state='title'; stateT=0; }
+    }
+  }else{
+    if(dir>=0&&dir!==prev.dir) pac.next=dir;
+    if(edge('start')) paused=!paused;
+    if(edge('y')){
+      AU.muted=!AU.muted;
+      if(AU.muted)MUSIC.stop(); else if(state==='play')MUSIC.start();
+    }
+  }
+  gpPrev=cur;
+}
+
+/* ---------- Цикл ---------- */
+let last=performance.now();
+function loop(now){
+  const dt=Math.min((now-last)/1000,0.05);
+  last=now;
+  pollGamepad();
+  if(!paused) update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ---------- Масштаб ---------- */
+function fit(){
+  const s=Math.max(1,Math.min(Math.floor(window.innerWidth/W),Math.floor(window.innerHeight/H)));
+  cv.style.width=(W*s)+'px';
+  cv.style.height=(H*s)+'px';
+}
+window.addEventListener('resize',fit);
+fit();
+</script>
+</body>
+</html>

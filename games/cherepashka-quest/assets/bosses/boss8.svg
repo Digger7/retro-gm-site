@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- БОСС 8: «ВЛАДЫКА СТУЖИ» — последний страж вечной ночи на ледяном троне. Анимированный SVG (SMIL). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    <radialGradient id="aura8" cx="50%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#aa00aa" stop-opacity="0.5"/>
+      <stop offset="60%" stop-color="#0000aa" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="throne8" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#00aaff"/>
+      <stop offset="100%" stop-color="#0000aa"/>
+    </linearGradient>
+  </defs>
+
+  <!-- аура вечной ночи пульсирует тяжело -->
+  <circle cx="120" cy="116" r="106" fill="url(#aura8)">
+    <animate attributeName="r" values="98;114;98" dur="3s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0.7;1;0.7" dur="3s" repeatCount="indefinite"/>
+  </circle>
+
+  <!-- ледяной трон -->
+  <g fill="url(#throne8)">
+    <rect x="64" y="120" width="112" height="96"/>
+    <rect x="56" y="96" width="16" height="120"/>
+    <rect x="168" y="96" width="16" height="120"/>
+    <rect x="56" y="80" width="16" height="16"/>
+    <rect x="168" y="80" width="16" height="16"/>
+  </g>
+  <!-- шипы трона мерцают -->
+  <g fill="#ffffff">
+    <rect x="58" y="64" width="12" height="16"/>
+    <rect x="170" y="64" width="12" height="16"/>
+    <animate attributeName="opacity" values="0.5;1;0.5" dur="1.4s" repeatCount="indefinite"/>
+  </g>
+
+  <!-- Владыка -->
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="0 0;0 -4;0 0" dur="2.4s" repeatCount="indefinite"/>
+    <!-- Mantle -->
+    <rect x="84" y="96" width="72" height="80" fill="#220044"/>
+    <rect x="72" y="136" width="96" height="44" fill="#220044"/>
+    <rect x="96" y="112" width="48" height="8" fill="#aa00aa"/>
+    <rect x="84" y="152" width="72" height="8" fill="#aa00aa"/>
+    <!-- руки на подлокотниках -->
+    <rect x="64" y="112" width="24" height="14" fill="#220044"/>
+    <rect x="152" y="112" width="24" height="14" fill="#220044"/>
+    <rect x="58" y="106" width="12" height="12" fill="#aaeeff">
+      <animate attributeName="opacity" values="0.6;1;0.6" dur="1.1s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="170" y="106" width="12" height="12" fill="#aaeeff">
+      <animate attributeName="opacity" values="0.6;1;0.6" dur="1.1s" repeatCount="indefinite" begin="0.55s"/>
+    </rect>
+    <!-- голова -->
+    <rect x="96" y="56" width="48" height="44" fill="#aaeeff"/>
+    <!-- корона-стужа -->
+    <g fill="#00ffff">
+      <rect x="92" y="40" width="56" height="12"/>
+      <rect x="92" y="24" width="10" height="16"/>
+      <rect x="115" y="16" width="10" height="24"/>
+      <rect x="138" y="24" width="10" height="16"/>
+    </g>
+    <rect x="117" y="4" width="6" height="8" fill="#ff00ff">
+      <animate attributeName="opacity" values="1;0.2;1" dur="0.8s" repeatCount="indefinite"/>
+    </rect>
+    <!-- глаза-безмены -->
+    <rect x="102" y="70" width="12" height="12" fill="#000000"/>
+    <rect x="126" y="70" width="12" height="12" fill="#000000"/>
+    <rect x="105" y="73" width="4" height="6" fill="#ff0000">
+      <animate attributeName="opacity" values="1;0.3;1" dur="1.5s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="129" y="73" width="4" height="6" fill="#ff0000">
+      <animate attributeName="opacity" values="1;0.3;1" dur="1.5s" repeatCount="indefinite" begin="0.75s"/>
+    </rect>
+    <!-- пасть-пропасть -->
+    <rect x="108" y="88" width="24" height="8" fill="#000000"/>
+  </g>
+
+  <!-- снежинки-жертвы вращаются у трона -->
+  <g>
+    <animateTransform attributeName="transform" type="rotate" from="0 120 120" to="360 120 120" dur="6s" repeatCount="indefinite"/>
+    <g fill="#ffffff">
+      <rect x="116" y="18" width="8" height="8"/>
+      <rect x="214" y="116" width="8" height="8"/>
+      <rect x="116" y="214" width="8" height="8"/>
+      <rect x="18" y="116" width="8" height="8"/>
+    </g>
+    <g fill="#aa00aa">
+      <rect x="186" y="50" width="6" height="6"/>
+      <rect x="186" y="178" width="6" height="6"/>
+      <rect x="48" y="178" width="6" height="6"/>
+      <rect x="48" y="50" width="6" height="6"/>
+    </g>
+  </g>
+</svg>

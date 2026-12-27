@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- БОСС 4: «ЛИВЕНЬ-ЗМЕЙ» — ледяной змей цепей. Анимированный SVG (SMIL). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    <radialGradient id="aura4" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#00ff88" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <circle cx="120" cy="120" r="100" fill="url(#aura4)">
+    <animate attributeName="opacity" values="0.6;1;0.6" dur="2.2s" repeatCount="indefinite"/>
+  </circle>
+
+  <!-- извивающееся тело: сегменты качаются волной -->
+  <g fill="#00aa66">
+    <rect x="100" y="150" width="32" height="24">
+      <animate attributeName="x" values="100;88;100" dur="1.4s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="76" y="166" width="32" height="24">
+      <animate attributeName="x" values="76;88;76" dur="1.4s" repeatCount="indefinite" begin="0.2s"/>
+    </rect>
+    <rect x="124" y="166" width="32" height="24">
+      <animate attributeName="x" values="124;112;124" dur="1.4s" repeatCount="indefinite" begin="0.2s"/>
+    </rect>
+    <rect x="56" y="182" width="32" height="24">
+      <animate attributeName="x" values="56;72;56" dur="1.4s" repeatCount="indefinite" begin="0.4s"/>
+    </rect>
+    <rect x="144" y="182" width="32" height="24">
+      <animate attributeName="x" values="144;128;144" dur="1.4s" repeatCount="indefinite" begin="0.4s"/>
+    </rect>
+  </g>
+  <!-- брюшко -->
+  <g fill="#88ddaa">
+    <rect x="104" y="158" width="24" height="8"/>
+    <rect x="80" y="174" width="24" height="8"/>
+    <rect x="128" y="174" width="24" height="8"/>
+  </g>
+
+  <!-- шея и голова змея -->
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="0 0;0 -8;0 0" dur="1.4s" repeatCount="indefinite"/>
+    <rect x="104" y="96" width="24" height="56" fill="#00aa66"/>
+    <rect x="88" y="56" width="56" height="44" fill="#00aa66"/>
+    <!-- чешуйки-искры -->
+    <rect x="92" y="52" width="8" height="8" fill="#00ffff">
+      <animate attributeName="opacity" values="0.3;1;0.3" dur="1s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="132" y="52" width="8" height="8" fill="#00ffff">
+      <animate attributeName="opacity" values="0.3;1;0.3" dur="1s" repeatCount="indefinite" begin="0.5s"/>
+    </rect>
+    <!-- глаза -->
+    <rect x="96" y="68" width="12" height="12" fill="#ffff00"/>
+    <rect x="124" y="68" width="12" height="12" fill="#ffff00"/>
+    <rect x="100" y="72" width="4" height="8" fill="#000000"/>
+    <rect x="128" y="72" width="4" height="8" fill="#000000"/>
+    <!-- пасть со клыками -->
+    <rect x="100" y="88" width="32" height="10" fill="#000000"/>
+    <rect x="100" y="88" width="6" height="10" fill="#ffffff"/>
+    <rect x="126" y="88" width="6" height="10" fill="#ffffff"/>
+    <!-- язык -->
+    <rect x="112" y="98" width="8" height="12" fill="#ff0044">
+      <animate attributeName="height" values="12;20;12" dur="0.9s" repeatCount="indefinite"/>
+    </rect>
+  </g>
+
+  <!-- ледяные кольца-цепи вокруг -->
+  <g fill="none" stroke="#00ffff" stroke-width="4">
+    <circle cx="120" cy="120" r="88" stroke-dasharray="16 24">
+      <animate attributeName="stroke-dashoffset" values="0;80" dur="3s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="120" cy="120" r="70" stroke-dasharray="10 18" stroke="#aaeeff">
+      <animate attributeName="stroke-dashoffset" values="0;-56" dur="2.4s" repeatCount="indefinite"/>
+    </circle>
+  </g>
+</svg>

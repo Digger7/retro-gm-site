@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- БОСС 3: «ВОЛШЕБНИК-ИНОК» — колдун стужи с посохом мороза. Анимированный SVG (SMIL). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    <radialGradient id="aura3" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#aa00ff" stop-opacity="0.45"/>
+      <stop offset="70%" stop-color="#0044ff" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="orb3" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="60%" stop-color="#00ffff"/>
+      <stop offset="100%" stop-color="#0044ff"/>
+    </radialGradient>
+  </defs>
+
+  <circle cx="120" cy="120" r="104" fill="url(#aura3)">
+    <animate attributeName="r" values="98;108;98" dur="2.8s" repeatCount="indefinite"/>
+  </circle>
+
+  <!-- мантия колдуна -->
+  <g>
+    <rect x="80" y="104" width="80" height="104" fill="#aa00aa"/>
+    <rect x="68" y="152" width="104" height="56" fill="#aa00aa"/>
+    <rect x="92" y="120" width="56" height="8" fill="#ff00ff"/>
+    <rect x="80" y="168" width="80" height="8" fill="#ff00ff"/>
+    <!-- подол мерцает морозом -->
+    <rect x="60" y="200" width="120" height="10" fill="#aa00aa">
+      <animate attributeName="fill" values="#aa00aa;#0044ff;#aa00aa" dur="1.5s" repeatCount="indefinite"/>
+    </rect>
+  </g>
+
+  <!-- капюшон и лицо -->
+  <rect x="84" y="48" width="72" height="64" fill="#aa00aa"/>
+  <rect x="96" y="64" width="48" height="40" fill="#552255"/>
+  <rect x="104" y="76" width="10" height="10" fill="#00ffff">
+    <animate attributeName="opacity" values="1;0.4;1" dur="1.6s" repeatCount="indefinite"/>
+  </rect>
+  <rect x="126" y="76" width="10" height="10" fill="#00ffff">
+    <animate attributeName="opacity" values="1;0.4;1" dur="1.6s" repeatCount="indefinite" begin="0.8s"/>
+  </rect>
+  <!-- борода-стужа -->
+  <rect x="104" y="100" width="32" height="24" fill="#aaeeff"/>
+  <rect x="112" y="120" width="16" height="12" fill="#aaeeff"/>
+
+  <!-- посох мороза -->
+  <g>
+    <animateTransform attributeName="transform" type="rotate" values="-6 180 120;6 180 120;-6 180 120" dur="2s" repeatCount="indefinite"/>
+    <rect x="176" y="72" width="8" height="128" fill="#553311"/>
+    <circle cx="180" cy="60" r="16" fill="url(#orb3)">
+      <animate attributeName="r" values="14;18;14" dur="1.2s" repeatCount="indefinite"/>
+    </circle>
+    <g fill="#ffffff">
+      <rect x="178" y="36" width="4" height="10"/>
+      <rect x="178" y="74" width="4" height="10"/>
+      <rect x="156" y="58" width="10" height="4"/>
+      <rect x="194" y="58" width="10" height="4"/>
+      <animate attributeName="opacity" values="0.5;1;0.5" dur="0.8s" repeatCount="indefinite"/>
+    </g>
+  </g>
+  <!-- рука на посохе -->
+  <rect x="152" y="120" width="28" height="14" fill="#aa00aa"/>
+  <!-- левая рука колдует -->
+  <rect x="60" y="120" width="24" height="14" fill="#aa00aa"/>
+  <g fill="#00ffff">
+    <rect x="48" y="104" width="6" height="6"/>
+    <rect x="56" y="92" width="6" height="6"/>
+    <rect x="44" y="88" width="6" height="6"/>
+    <animate attributeName="opacity" values="0;1;0" dur="1.2s" repeatCount="indefinite"/>
+    <animateTransform attributeName="transform" type="translate" values="0 0;0 -16;0 -16" dur="1.2s" repeatCount="indefinite"/>
+  </g>
+</svg>

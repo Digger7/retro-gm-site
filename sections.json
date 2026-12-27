@@ -1,0 +1,10 @@
+[
+  { "id": "arcade",     "name": "Аркады",     "icon": "🕹", "color": "#ff0000" },
+  { "id": "platformer", "name": "Платформеры", "icon": "🍄", "color": "#ffff00" },
+  { "id": "puzzle",     "name": "Головоломки", "icon": "🧩", "color": "#00ff00" },
+  { "id": "shooter",    "name": "Шутеры",      "icon": "🚀", "color": "#00ffff" },
+  { "id": "sim",        "name": "Симуляторы",  "icon": "🌙", "color": "#ff8000" },
+  { "id": "strategy",   "name": "Стратегии",   "icon": "♟",  "color": "#ff00ff" },
+  { "id": "rpg",        "name": "RPG",         "icon": "⚔",  "color": "#5c5cff" },
+  { "id": "other",      "name": "Разное",      "icon": "★",  "color": "#ffffff" }
+]
