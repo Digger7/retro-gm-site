@@ -16,11 +16,17 @@
  * ?ads=on|off в URL. Выбор сохраняется в localStorage («retro-arcade-ads»),
  * поэтому реклама остаётся выключенной после перезагрузки страницы.
  * Параметр URL применяется один раз: выбор пишется в localStorage,
- * а сам параметр убирается из адреса. */
+ * а сам параметр убирается из адреса.
+ *
+ * Согласие на cookie (js/consent.js): реклама показывается только после
+ * «СОГЛАСЕН» («retro-arcade-consent» = 'granted'). До выбора и при отказе
+ * ('denied') блоки скрыты и кнопка «РЕКЛАМА» в шапке тоже — без согласия
+ * рекламные сети не показываем, включатель отказ не отменяет. */
 (() => {
   'use strict';
 
   const LS_KEY = 'retro-arcade-ads';
+  const CONSENT_KEY = 'retro-arcade-consent'; // выбор cookie-баннера (js/consent.js)
   const $ = (sel) => document.querySelector(sel);
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
@@ -109,12 +115,21 @@
     }
   }
 
+  /* Согласие на cookie (js/consent.js) приоритетнее кнопки «РЕКЛАМА»:
+     без 'granted' рекламные сети не показываем и включатель скрываем. */
+  function consentState() {
+    try {
+      const v = localStorage.getItem(CONSENT_KEY);
+      return v === 'granted' || v === 'denied' ? v : null; // null — выбора ещё нет
+    } catch { return null; }
+  }
+
   function renderToggle() {
     const btn = $('#ads-toggle');
     if (!btn) return;
-    // Если рекламой распорядился сайт (enabled: false в ads.json),
-    // кнопки нет — включать её со стороны посетителя нельзя.
-    btn.hidden = !state.configEnabled;
+    // Кнопки нет, если рекламой распорядился сайт (enabled: false в
+    // ads.json) или согласия на cookie ещё нет/отказ — включать нельзя.
+    btn.hidden = !state.configEnabled || consentState() !== 'granted';
     if (btn.hidden) return;
     btn.textContent = state.userOn ? '📺 РЕКЛАМА: ВКЛ' : '📺 РЕКЛАМА: ВЫКЛ';
     btn.setAttribute('aria-pressed', String(state.userOn));
@@ -124,7 +139,7 @@
   }
 
   function apply() {
-    state.showing = state.configEnabled && state.userOn;
+    state.showing = state.configEnabled && state.userOn && consentState() === 'granted';
     renderToggle();
     renderRails();
   }
@@ -134,6 +149,13 @@
   $('#ads-toggle')?.addEventListener('click', () => {
     state.userOn = !state.userOn;
     writeLS(state.userOn ? 'on' : 'off');
+    apply();
+  });
+
+  /* Выбор в cookie-баннере (js/consent.js) — перерисовать рекламу и кнопку:
+     «СОГЛАСЕН» включает показ, «ТОЛЬКО НЕОБХОДИМОЕ» скрывает блоки и кнопку. */
+  window.addEventListener('consent:changed', () => {
+    state.userOn = resolveUserOn(state.configEnabled);
     apply();
   });
 

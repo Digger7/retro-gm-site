@@ -887,3 +887,56 @@ footer { margin-top: auto; text-align: center; padding-bottom: 26px; }
   }
   html { scroll-behavior: auto; }
 }
+
+/* ── баннер согласия на cookie (js/consent.js) ───────────────── */
+.cookie-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 300;
+  width: min(760px, calc(100% - 32px));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 14px 16px;
+  background: var(--panel);
+  border: 2px solid var(--border-2);
+  box-shadow: 0 0 0 2px var(--bg), 0 10px 28px rgba(0, 0, 0, 0.55);
+}
+.cookie-text { margin: 0; flex: 1 1 340px; font-size: 16px; line-height: 1.45; }
+.cookie-text a { color: var(--retro-cyan); }
+.cookie-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+@media (max-width: 560px) {
+  .cookie-banner { bottom: 8px; padding: 12px; }
+  .cookie-text { font-size: 15px; }
+  .cookie-actions { width: 100%; }
+  .cookie-actions .btn { flex: 1; }
+}
+
+/* ── политика конфиденциальности (privacy.html) ──────────────── */
+.legal { max-width: 860px; margin: 0 auto; padding: 28px 24px 48px; }
+.legal h1 {
+  font-family: var(--pixel);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--retro-cyan);
+  margin: 0 0 8px;
+}
+.legal .updated { color: var(--muted); font-size: 14px; margin: 0 0 24px; }
+.legal h2 {
+  font-family: var(--pixel);
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--retro-yellow);
+  margin: 26px 0 8px;
+}
+.legal p, .legal li { font-size: 17px; line-height: 1.55; margin: 0 0 10px; }
+.legal ul { margin: 0 0 10px; padding-left: 22px; }
+.legal a { color: var(--retro-cyan); }
+.legal code { color: var(--retro-green); font-size: 15px; }
+@media (max-width: 560px) {
+  .legal { padding: 20px 16px 40px; }
+  .legal h1 { font-size: 13px; }
+}

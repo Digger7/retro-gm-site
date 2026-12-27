@@ -7,7 +7,7 @@
    включая лендинги /game/<id>/ и файлы /games/. */
 'use strict';
 
-const CACHE = 'retro-arcade-v4';
+const CACHE = 'retro-arcade-v5';
 
 /* Таймаут сетевого запроса: канал бывает нестабильным — соединения могут
    висеть минутами. Вместо вечного ожидания берём кэш (или быстрый отказ). */
@@ -18,10 +18,12 @@ const NET_TIMEOUT_MS = 4000;
 const SHELL = [
   './',
   'index.html',
+  'privacy.html',
   'css/style.css',
   'fonts/fonts.css',
   'js/app.js',
   'js/ads.js',
+  'js/consent.js',
   'js/support.js',
   'js/gamepad.js',
   'js/pwa.js',
