@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RETRO//ARCADE — рекламные блоки</title>
+  <meta name="description" content="Рекламные слоты RETRO//ARCADE: вертикальный баннер 300×600 и слоты 300×250.">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23000'/><path d='M8 8 L14.06 4.5 A7 7 0 1 0 14.06 11.5 Z' fill='%23ffe135'/></svg>">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#000000">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="fonts/fonts.css">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    :root{--bg:#07070d;--text:#e6e6f0;--muted:#8b8b9e;--retro-cyan:#00ffff;--retro-yellow:#ffff00;
+      --term:'VT323','Courier New',monospace;}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:var(--term);font-size:18px;line-height:1.5;}
+    a{color:var(--retro-cyan);}
+  </style>
+</head>
+<body>
+  <div class="crt" aria-hidden="true"></div>
+
+  <!-- ═══ ШАПКА ═══ -->
+  <header class="topbar">
+    <a class="logo" href="#/" aria-label="RETRO//ARCADE — на главную">
+      <span class="logo-retro">RETRO</span><span class="logo-slash">//</span><span class="logo-arcade">ARCADE</span><span class="cursor" aria-hidden="true"></span>
+    </a>
+    <div class="topbar-right">
+      <span class="tape-badge" title="48 KB, 15 цветов, безграничная ностальгия">48K&nbsp;READY</span>
+    </div>
+  </header>
+  <div class="rainbow" aria-hidden="true"></div>
+
+  <!-- ═══ РАСКЛАДКА: реклам колонки + содержимое ═══
+       Статичная витрина рекламных слотов для обхода рекламными сетями
+       (Яндекс РСЯ): левый слот 300×600, правые 300×250. Без cookie-согласия
+       и JS — разметка видна краулеру сразу. -->
+  <div class="page-layout has-left has-right">
+    <aside class="ad-rail ad-rail-left" id="ad-rail-left" aria-label="Реклама (слева)">
+      <div class="ad-slot" style="--ad-h:600px" aria-label="РЕКЛАМА">
+        <span class="ad-tag" aria-hidden="true">AD</span>
+        <span class="ad-label">РЕКЛАМА</span>
+        <span class="ad-caption">300×600 · вертикальный баннер</span>
+      </div>
+    </aside>
+
+    <main>
+      <section id="view-home">
+        <div class="hero">
+          <div class="hero-text">
+            <p class="basic-line">10 PRINT "RETRO ARCADE"</p>
+            <p class="basic-line">20 GOTO 10</p>
+            <h1 class="hero-title">РЕКЛАМНЫЕ&nbsp;БЛОКИ<span class="cursor blink" aria-hidden="true"></span></h1>
+            <p class="hero-sub">Витрина рекламных слотов RETRO//ARCADE. Разместите здесь
+              баннеры рекламной сети — разметка и стили уже готовы.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <aside class="ad-rail ad-rail-right" id="ad-rail-right" aria-label="Реклама (справа)">
+      <div class="ad-slot" style="--ad-h:250px" aria-label="РЕКЛАМА">
+        <span class="ad-tag" aria-hidden="true">AD</span>
+        <span class="ad-label">РЕКЛАМА</span>
+        <span class="ad-caption">300×250 · слот 1</span>
+      </div>
+      <div class="ad-slot" style="--ad-h:250px" aria-label="РЕКЛАМА">
+        <span class="ad-tag" aria-hidden="true">AD</span>
+        <span class="ad-label">РЕКЛАМА</span>
+        <span class="ad-caption">300×250 · слот 2</span>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ═══ ПОДВАЛ ═══ -->
+  <footer>
+    <div class="rainbow" aria-hidden="true"></div>
+    <p class="footer-basic">10 PRINT "RETRO//ARCADE": 20 GOTO 10</p>
+    <p class="footer-dim">© 2026 · сделано в духе Sinclair ZX Spectrum 48K ·
+      <a href="privacy.html">политика конфиденциальности</a></p>
+  </footer>
+
+  <!-- ═══ Яндекс.Метрика ═══ -->
+  <!-- Счётчик 115957224 работает для всех посетителей сразу. -->
+  <!-- Yandex.Metrika counter -->
+  <script type="text/javascript">
+      (function(m,e,t,r,i,k,a){
+          m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
+          m[i].l=1*new Date();
+          for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
+          k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)
+      })(window, document,'script','https://mc.yandex.ru/metrika/tag.js?id=115957224', 'ym');
+
+      ym(115957224, 'init', {ssr:true, webvisor:true, clickmap:true, ecommerce:"dataLayer", referrer: document.referrer, url: location.href, accurateTrackBounce:true, trackLinks:true});
+  </script>
+  <noscript><div><img src="https://mc.yandex.ru/watch/115957224" style="position:absolute; left:-9999px;" alt="" /></div></noscript>
+  <!-- /Yandex.Metrika counter -->
+</body>
+</html>
