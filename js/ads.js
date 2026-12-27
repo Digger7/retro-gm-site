@@ -11,6 +11,12 @@
  *     link    — необязательная ссылка заглушки;
  *     html    — если задано, слот рендерит этот HTML как есть:
  *               картинка баннера, iframe или код рекламной сети.
+ *   autoplacement.pageId — Яндекс.Автопозиционирование (номер блока). Если
+ *               задан, скрипты РСЯ (context.js + ap-loader.js) грузятся
+ *               ТОЛЬКО когда реклама реально показывается (согласие дано и
+ *               включатель ВКЛ); объявления расставляет Яндекс сам по
+ *               контенту. Пока автопозиционирование активно, слоты-заглушки
+ *               (без html) не рендерятся — боковые колонки скрываются.
  *
  * Настройка пользователя: кнопка «РЕКЛАМА: ВКЛ/ВЫКЛ» в шапке и параметр
  * ?ads=on|off в URL. Выбор сохраняется в localStorage («retro-arcade-ads»),
@@ -38,6 +44,8 @@
     slots: [],           // слоты из ads.json
     userOn: true,        // желание пользователя (кнопка / URL / localStorage)
     showing: false,      // показывать ли рекламу прямо сейчас
+    autoplacement: null, // pageId Яндекс.Автопозиционирования (или null)
+    apLoaded: false,     // скрипты РСЯ уже вставлены на страницу
   };
 
   /* ---------- хранилище настройки ---------- */
@@ -96,8 +104,14 @@
     let leftCount = 0;
     let rightCount = 0;
     if (state.showing) {
+      /* Заглушки (слот без html) скрываем, когда активно автопозиционирование:
+         реальную рекламу расставляет Яндекс, пустые рамки «РЕКЛАМА» не нужны.
+         Слоты со своим кодом (html) рендерятся всегда — их ставит владелец. */
+      const hidePlaceholders = !!state.autoplacement;
       for (const slot of state.slots) {
         if (!slot || typeof slot !== 'object') continue;
+        const hasHtml = typeof slot.html === 'string' && slot.html.trim();
+        if (!hasHtml && hidePlaceholders) continue;
         const rail = slot.rail === 'right' ? rails.right : rails.left;
         if (!rail) continue;
         rail.insertAdjacentHTML('beforeend', slotHTML(slot));
@@ -138,10 +152,31 @@
       : 'Реклама отключена — нажмите, чтобы снова показывать рекламные блоки';
   }
 
+  /* Яндекс.Автопозиционирование: два скрипта РСЯ вставляются один раз —
+      только когда реклама реально показывается (согласие дано, включатель
+      ВКЛ). До согласия скрипты не грузятся: куки рекламной сети не
+      устанавливаются (требование cookie-баннера и политики). Уже загруженные
+      скрипты выгрузить нельзя — «РЕКЛАМА: ВЫКЛ» скрывает слоты, но уже
+      расставленные Яндексом объявления останутся до перезагрузки страницы. */
+  function loadAutoplacement() {
+    if (!state.autoplacement || state.apLoaded) return;
+    state.apLoaded = true;
+    const ctx = document.createElement('script');
+    ctx.src = 'https://yandex.ru/ads/system/context.js';
+    ctx.async = true;
+    document.head.appendChild(ctx);
+    const loader = document.createElement('script');
+    loader.src = 'https://yandex.ru/ads/system/ap-loader.js';
+    loader.async = true;
+    loader.setAttribute('data-page-id', state.autoplacement);
+    document.head.appendChild(loader);
+  }
+
   function apply() {
     state.showing = state.configEnabled && state.userOn && consentState() === 'granted';
     renderToggle();
     renderRails();
+    if (state.showing) loadAutoplacement();
   }
 
   /* ---------- события и загрузка ---------- */
@@ -179,6 +214,10 @@
         if (cfg && typeof cfg === 'object') {
           state.configEnabled = cfg.enabled !== false; // без поля — реклама включена
           state.slots = Array.isArray(cfg.slots) ? cfg.slots : [];
+          const ap = cfg.autoplacement;
+          state.autoplacement = ap && ap.pageId != null && String(ap.pageId).trim()
+            ? String(ap.pageId).trim()
+            : null;
         }
       }
     } catch { /* конфига нет — реклама не показывается */ }
