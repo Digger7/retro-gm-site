@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════
-   ZX//ARCADE — ретро-агрегатор игр
+   RETRO//ARCADE — ретро-агрегатор игр
    Дизайн: ZX Spectrum (палитра атрибутов, «полосы загрузки»,
    пиксельный шрифт) + современная сетка и типографика.
    ═══════════════════════════════════════════════════════════════ */
@@ -18,22 +18,22 @@
   --faint: #55556a;
 
   /* палитра ZX Spectrum (bright attributes) */
-  --zx-red: #ff0000;
-  --zx-yellow: #ffff00;
-  --zx-green: #00ff00;
-  --zx-cyan: #00ffff;
-  --zx-blue: #5c5cff;   /* приглушённый bright blue — лучше читается на чёрном */
-  --zx-magenta: #ff00ff;
-  --zx-white: #ffffff;
+  --retro-red: #ff0000;
+  --retro-yellow: #ffff00;
+  --retro-green: #00ff00;
+  --retro-cyan: #00ffff;
+  --retro-blue: #5c5cff;   /* приглушённый bright blue — лучше читается на чёрном */
+  --retro-magenta: #ff00ff;
+  --retro-white: #ffffff;
 
   /* «радужные» полосы загрузчика Spectrum */
   --rainbow: linear-gradient(90deg,
-    var(--zx-red)     0 16.67%,
-    var(--zx-yellow)  16.67% 33.34%,
-    var(--zx-green)   33.34% 50.01%,
-    var(--zx-cyan)    50.01% 66.68%,
-    var(--zx-blue)    66.68% 83.35%,
-    var(--zx-magenta) 83.35% 100%);
+    var(--retro-red)     0 16.67%,
+    var(--retro-yellow)  16.67% 33.34%,
+    var(--retro-green)   33.34% 50.01%,
+    var(--retro-cyan)    50.01% 66.68%,
+    var(--retro-blue)    66.68% 83.35%,
+    var(--retro-magenta) 83.35% 100%);
 
   /* шрифты */
   --pixel: 'Press Start 2P', 'Courier New', monospace;
@@ -65,16 +65,16 @@ main { flex: 1; width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 24px;
 
 img { max-width: 100%; }
 
-::selection { background: var(--zx-yellow); color: #000; }
+::selection { background: var(--retro-yellow); color: #000; }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: var(--bg); }
 ::-webkit-scrollbar-thumb { background: var(--border-2); border: 2px solid var(--bg); }
 ::-webkit-scrollbar-thumb:hover { background: var(--faint); }
 
-a { color: var(--zx-cyan); }
+a { color: var(--retro-cyan); }
 
-:focus-visible { outline: 2px solid var(--zx-cyan); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--retro-cyan); outline-offset: 2px; }
 
 .dim { color: var(--muted); }
 
@@ -124,10 +124,10 @@ a { color: var(--zx-cyan); }
   transition: border-color 0.15s, color 0.15s, background 0.15s, transform 0.1s;
   white-space: nowrap;
 }
-.btn:hover { border-color: var(--zx-cyan); color: var(--zx-cyan); }
+.btn:hover { border-color: var(--retro-cyan); color: var(--retro-cyan); }
 .btn:active { transform: translateY(1px); }
 .btn-ghost { background: transparent; border-color: var(--border); color: var(--muted); }
-.btn-ghost:hover { color: var(--zx-cyan); border-color: var(--zx-cyan); }
+.btn-ghost:hover { color: var(--retro-cyan); border-color: var(--retro-cyan); }
 
 /* ── шапка ──────────────────────────────────────────────────── */
 .topbar {
@@ -153,7 +153,7 @@ a { color: var(--zx-cyan); }
   align-items: center;
   letter-spacing: 1px;
 }
-.logo-zx { color: var(--zx-white); }
+.logo-retro { color: var(--retro-white); }
 .logo-slash {
   background: var(--rainbow);
   -webkit-background-clip: text;
@@ -161,8 +161,8 @@ a { color: var(--zx-cyan); }
   color: transparent;
   margin: 0 2px;
 }
-.logo-arcade { color: var(--zx-cyan); }
-.logo .cursor { color: var(--zx-yellow); }
+.logo-arcade { color: var(--retro-cyan); }
+.logo .cursor { color: var(--retro-yellow); }
 
 .topbar-right { display: flex; align-items: center; gap: 12px; }
 
@@ -170,7 +170,7 @@ a { color: var(--zx-cyan); }
 .gp-badge {
   font-family: var(--term);
   font-size: 17px;
-  color: var(--zx-cyan);
+  color: var(--retro-cyan);
   border: 1px solid rgba(0, 255, 255, 0.35);
   padding: 3px 10px;
   letter-spacing: 1px;
@@ -181,7 +181,7 @@ a { color: var(--zx-cyan); }
 .tape-badge {
   font-family: var(--term);
   font-size: 17px;
-  color: var(--zx-green);
+  color: var(--retro-green);
   border: 1px solid rgba(0, 255, 0, 0.35);
   padding: 3px 10px;
   letter-spacing: 1px;
@@ -209,20 +209,20 @@ a { color: var(--zx-cyan); }
   font-size: clamp(22px, 3.4vw, 40px);
   line-height: 1.35;
   margin: 18px 0 14px;
-  color: var(--zx-white);
+  color: var(--retro-white);
   /* хроматическое смещение — ретро-отсылка, но чисто */
   text-shadow: 2px 0 0 rgba(255, 0, 0, 0.55), -2px 0 0 rgba(0, 255, 255, 0.55);
 }
-.hero-title .cursor { color: var(--zx-yellow); }
+.hero-title .cursor { color: var(--retro-yellow); }
 
 .hero-sub { color: var(--muted); max-width: 46ch; margin: 0 0 12px; }
-.hero-sub b { color: var(--zx-yellow); font-weight: 600; }
+.hero-sub b { color: var(--retro-yellow); font-weight: 600; }
 
 /* краткая заметка «можно играть с геймпада» */
 .hero-gp {
   font-family: var(--term);
   font-size: 18px;
-  color: var(--zx-cyan);
+  color: var(--retro-cyan);
   letter-spacing: 1px;
   margin: 0 0 18px;
 }
@@ -256,8 +256,8 @@ a { color: var(--zx-cyan); }
 #search::placeholder { color: var(--faint); }
 #search:focus {
   outline: none;
-  border-color: var(--zx-cyan);
-  box-shadow: 0 0 14px -4px var(--zx-cyan);
+  border-color: var(--retro-cyan);
+  box-shadow: 0 0 14px -4px var(--retro-cyan);
 }
 
 .stats {
@@ -267,7 +267,7 @@ a { color: var(--zx-cyan); }
   letter-spacing: 1px;
   margin: 0;
 }
-.stats .cursor { color: var(--zx-green); }
+.stats .cursor { color: var(--retro-green); }
 
 /* «экран» с радужными полосами загрузчика */
 .screen-frame {
@@ -281,12 +281,12 @@ a { color: var(--zx-cyan); }
 .stripes {
   aspect-ratio: 4 / 3;
   background: repeating-linear-gradient(45deg,
-    var(--zx-red)     0 26px,
-    var(--zx-yellow)  26px 52px,
-    var(--zx-green)   52px 78px,
-    var(--zx-cyan)    78px 104px,
-    var(--zx-blue)    104px 130px,
-    var(--zx-magenta) 130px 156px);
+    var(--retro-red)     0 26px,
+    var(--retro-yellow)  26px 52px,
+    var(--retro-green)   52px 78px,
+    var(--retro-cyan)    78px 104px,
+    var(--retro-blue)    104px 130px,
+    var(--retro-magenta) 130px 156px);
   animation: stripes-slide 8s linear infinite;
   filter: saturate(0.9);
 }
@@ -307,14 +307,14 @@ a { color: var(--zx-cyan); }
   font-family: var(--pixel);
   font-size: clamp(10px, 1.4vw, 14px);
   color: #000;
-  background: var(--zx-white);
+  background: var(--retro-white);
   padding: 10px 14px;
   box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.6);
 }
 .screen-sub {
   font-family: var(--term);
   font-size: 19px;
-  color: var(--zx-yellow);
+  color: var(--retro-yellow);
   background: rgba(0, 0, 0, 0.75);
   padding: 2px 10px;
   letter-spacing: 1px;
@@ -344,11 +344,11 @@ a { color: var(--zx-cyan); }
 .pill:hover { border-color: var(--border-2); color: var(--text); }
 .pill .count { font-family: var(--term); font-size: 15px; color: var(--faint); }
 .pill.active {
-  border-color: var(--sc, var(--zx-cyan));
-  color: var(--sc, var(--zx-cyan));
-  box-shadow: 0 0 14px -6px var(--sc, var(--zx-cyan));
+  border-color: var(--sc, var(--retro-cyan));
+  color: var(--sc, var(--retro-cyan));
+  box-shadow: 0 0 14px -6px var(--sc, var(--retro-cyan));
 }
-.pill.active .count { color: var(--sc, var(--zx-cyan)); }
+.pill.active .count { color: var(--sc, var(--retro-cyan)); }
 
 /* ── каталог / карточки ─────────────────────────────────────── */
 .library { padding-bottom: 40px; }
@@ -370,7 +370,7 @@ a { color: var(--zx-cyan); }
 }
 
 .card {
-  --sc: var(--zx-cyan);
+  --sc: var(--retro-cyan);
   display: flex;
   flex-direction: column;
   background: var(--panel);
@@ -448,7 +448,7 @@ a { color: var(--zx-cyan); }
   font-size: 11px;
   line-height: 1.6;
   margin: 0;
-  color: var(--zx-white);
+  color: var(--retro-white);
 }
 .card-top .year {
   font-family: var(--term);
@@ -478,7 +478,7 @@ a { color: var(--zx-cyan); }
   color: #b4b4c6;
 }
 .chip.sect { border-color: var(--sc); color: var(--sc); }
-.chip.warn { border-color: var(--zx-red); color: var(--zx-red); }
+.chip.warn { border-color: var(--retro-red); color: var(--retro-red); }
 
 .card-play {
   margin-top: auto;
@@ -506,7 +506,7 @@ a { color: var(--zx-cyan); }
   letter-spacing: 1px;
   color: var(--muted);
 }
-.state .cursor { color: var(--zx-green); }
+.state .cursor { color: var(--retro-green); }
 .state.error { border-color: rgba(255, 0, 0, 0.5); color: #ff8080; }
 .state .hint { display: block; margin-top: 10px; font-size: 17px; color: var(--faint); }
 
@@ -527,11 +527,11 @@ a { color: var(--zx-cyan); }
   margin: 0;
   flex: 1;
   min-width: 200px;
-  color: var(--zx-white);
+  color: var(--retro-white);
   text-shadow: 2px 0 0 rgba(255, 0, 0, 0.4), -2px 0 0 rgba(0, 255, 255, 0.4);
 }
 .game-frame {
-  --sc: var(--zx-cyan);
+  --sc: var(--retro-cyan);
   position: relative;
   border-color: var(--sc);
   box-shadow: 0 0 26px -8px var(--sc), 0 16px 44px -24px #000;
@@ -552,7 +552,7 @@ a { color: var(--zx-cyan); }
   color: var(--sc);
   opacity: 0.6;
 }
-.fs-float:hover { opacity: 1; background: rgba(0, 0, 0, 0.85); color: var(--zx-white); border-color: var(--zx-white); }
+.fs-float:hover { opacity: 1; background: rgba(0, 0, 0, 0.85); color: var(--retro-white); border-color: var(--retro-white); }
 .game-frame:fullscreen .fs-float { top: 12px; left: 12px; }
 .game-frame:fullscreen {
   background: #000;
@@ -584,8 +584,8 @@ a { color: var(--zx-cyan); }
   gap: 6px;
   padding: 8px 12px;
   background: rgba(0, 0, 0, 0.82);
-  border: 1px solid var(--zx-cyan);
-  color: var(--zx-cyan);
+  border: 1px solid var(--retro-cyan);
+  color: var(--retro-cyan);
   font-family: var(--pixel);
   font-size: 9px;
   line-height: 1.4;
@@ -593,7 +593,7 @@ a { color: var(--zx-cyan); }
   text-align: center;
   white-space: nowrap;
   pointer-events: none;
-  box-shadow: 0 0 18px -6px var(--zx-cyan);
+  box-shadow: 0 0 18px -6px var(--retro-cyan);
 }
 .gp-hold-hint[hidden] { display: none; }
 .gp-hold-bar {
@@ -601,13 +601,13 @@ a { color: var(--zx-cyan); }
   width: 180px;
   height: 6px;
   padding: 1px;
-  border: 1px solid var(--zx-cyan);
+  border: 1px solid var(--retro-cyan);
 }
 .gp-hold-bar i {
   display: block;
   width: 0%;
   height: 100%;
-  background: var(--zx-cyan);
+  background: var(--retro-cyan);
 }
 .game-frame:fullscreen .gp-hold-hint { bottom: 24px; }
 
@@ -633,7 +633,7 @@ a { color: var(--zx-cyan); }
 .info-box h4 {
   font-family: var(--pixel);
   font-size: 9px;
-  color: var(--zx-cyan);
+  color: var(--retro-cyan);
   margin: 0 0 12px;
   letter-spacing: 1px;
 }
@@ -661,10 +661,10 @@ a { color: var(--zx-cyan); }
    scrollIntoView не прятал элемент под липкую шапку. */
 .pill, .card, .btn { scroll-margin-top: 72px; }
 
-.gp-focus { outline: 2px solid var(--zx-cyan); outline-offset: 2px; }
+.gp-focus { outline: 2px solid var(--retro-cyan); outline-offset: 2px; }
 
-.pill.gp-focus { border-color: var(--zx-cyan); color: var(--zx-cyan); }
-.btn.gp-focus { border-color: var(--zx-cyan); color: var(--zx-cyan); }
+.pill.gp-focus { border-color: var(--retro-cyan); color: var(--retro-cyan); }
+.btn.gp-focus { border-color: var(--retro-cyan); color: var(--retro-cyan); }
 
 .card.gp-focus {
   transform: translateY(-4px);
@@ -789,10 +789,10 @@ a { color: var(--zx-cyan); }
   padding: 0 10px;
 }
 a.ad-slot:hover {
-  border-color: var(--zx-cyan);
-  box-shadow: 0 0 18px -6px var(--zx-cyan);
+  border-color: var(--retro-cyan);
+  box-shadow: 0 0 18px -6px var(--retro-cyan);
 }
-a.ad-slot:hover .ad-label { color: var(--zx-cyan); }
+a.ad-slot:hover .ad-label { color: var(--retro-cyan); }
 /* Свой код рекламы из ads.json (картинка баннера или iframe) вставляется
    в колонку как есть — размер и оформление его кода; ограничиваем только
    ширину, чтобы баннер не вылезал за 300-пиксельную колонку. */

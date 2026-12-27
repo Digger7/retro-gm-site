@@ -7,7 +7,7 @@
   "year": 2026,
   "players": 1,
   "controls": "← → / A D или мышь · Пробел / клик — огонь · P — пауза · геймпад: стик/D-pad — движение, A — огонь/старт, Start/Y — старт/пауза",
-  "tags": ["шутер", "arcade", "ZX Spectrum", "galaga"],
+  "tags": ["шутер", "arcade", "ретро", "galaga"],
   "file": "game.html",
   "cover": "preview.png"
 }

@@ -1,4 +1,4 @@
-/* ZX//ARCADE — рекламные блоки (монетизация).
+/* RETRO//ARCADE — рекламные блоки (монетизация).
  *
  * Конфигурация — web/ads.json:
  *   enabled — общий выключатель: false полностью отключает рекламу
@@ -13,14 +13,14 @@
  *               картинка баннера, iframe или код рекламной сети.
  *
  * Настройка пользователя: кнопка «РЕКЛАМА: ВКЛ/ВЫКЛ» в шапке и параметр
- * ?ads=on|off в URL. Выбор сохраняется в localStorage («zx-arcade-ads»),
+ * ?ads=on|off в URL. Выбор сохраняется в localStorage («retro-arcade-ads»),
  * поэтому реклама остаётся выключенной после перезагрузки страницы.
  * Параметр URL применяется один раз: выбор пишется в localStorage,
  * а сам параметр убирается из адреса. */
 (() => {
   'use strict';
 
-  const LS_KEY = 'zx-arcade-ads';
+  const LS_KEY = 'retro-arcade-ads';
   const $ = (sel) => document.querySelector(sel);
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({

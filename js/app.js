@@ -1,4 +1,4 @@
-/* ZX//ARCADE — фронтенд.
+/* RETRO//ARCADE — фронтенд.
    Каталог берётся из двух источников (по порядку):
      1. games.json — статический каталог, который генерирует build.py
         (статик-хостинг: Cloudflare Pages, GitHub Pages и т.п.);
@@ -200,7 +200,7 @@
     const info = $('#game-info');
 
     if (!g) {
-      document.title = 'Игра не найдена — ZX//ARCADE';
+      document.title = 'Игра не найдена — RETRO//ARCADE';
       $('#game-title').textContent = 'ИГРА НЕ НАЙДЕНА';
       iframe.removeAttribute('src');
       info.innerHTML = `
@@ -212,7 +212,7 @@
     }
 
     const s = sectionOf(g);
-    document.title = `${g.title} — ZX//ARCADE`;
+    document.title = `${g.title} — RETRO//ARCADE`;
     $('#game-title').textContent = g.title;
     $('#game-frame').style.setProperty('--sc', s.color);
     if (iframe.getAttribute('src') !== g.html) iframe.setAttribute('src', g.html);
@@ -245,7 +245,7 @@
     $('#view-game').hidden = true;
     $('#view-home').hidden = false;
     $('#game-iframe').removeAttribute('src'); // остановить игру и её звук
-    document.title = 'ZX//ARCADE — ретро-агрегатор игр';
+    document.title = 'RETRO//ARCADE — ретро-агрегатор игр';
     renderSections();
     renderGrid();
     renderStats();
@@ -328,8 +328,8 @@
     try {
       iframe.focus();
       const doc = iframe.contentDocument;
-      if (doc && !doc.__zxFocusNet) {
-        doc.__zxFocusNet = true;
+      if (doc && !doc.__retroFocusNet) {
+        doc.__retroFocusNet = true;
         doc.addEventListener('pointerdown', () => { try { iframe.focus(); } catch { /* ignore */ } }, true);
       }
     } catch { /* iframe недоступен — не страшно */ }

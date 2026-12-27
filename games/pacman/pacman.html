@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PAC-MAN · ZX Spectrum</title>
+<title>PAC-MAN · RETRO</title>
 <style>
   html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}
   body{display:flex;align-items:center;justify-content:center}
@@ -262,7 +262,7 @@ let fruits=[], sirenAcc=0, sirenStep=0, wakaAlt=false;
 let msg='', msgT=0, bootT=0, levelStartT=0;
 let ghostsEatenThisLevel=0;
 
-try{ hi=parseInt(localStorage.getItem('zxpac-hi')||'0',10)||0; }catch(e){}
+try{ hi=parseInt(localStorage.getItem('retropac-hi')||'0',10)||0; }catch(e){}
 
 function loadLevel(n){
   const L=LEVELS[n%LEVELS.length];
@@ -470,7 +470,7 @@ function update(dt){
       if(pelletsLeft===0){
         state='clear'; stateT=0;
         AU.levelUp(); MUSIC.stop();
-        if(score>hi){ hi=score; try{localStorage.setItem('zxpac-hi',''+hi);}catch(e){} }
+        if(score>hi){ hi=score; try{localStorage.setItem('retropac-hi',''+hi);}catch(e){} }
         return;
       }
     }
@@ -521,7 +521,7 @@ function update(dt){
       lives--;
       if(lives<0){
         state='gameover'; stateT=0;
-        if(score>hi){ hi=score; try{localStorage.setItem('zxpac-hi',''+hi);}catch(e){} }
+        if(score>hi){ hi=score; try{localStorage.setItem('retropac-hi',''+hi);}catch(e){} }
       } else loadLevel(level);
     }
     return;
@@ -700,7 +700,7 @@ function drawBoot(){
   }
   ctx.globalAlpha=1;
   if(t>0.7){
-    ctext('ZX SPECTRUM 48K',56,7);
+    ctext('RETRO 48K',56,7);
     ctext('PAC-MAN',76,11);
     ctext('* 1982 *',96,14);
   }
@@ -722,7 +722,7 @@ function drawTitle(){
     ctx.fillRect(W-8,j*8,8,8);
   }
   ctext('PAC-MAN',30,11);
-  ctext('ZX SPECTRUM EDITION',46,14);
+  ctext('RETRO EDITION',46,14);
   // Pac-Man
   ctx.fillStyle=P[11];
   for(let r=0;r<8;r++)for(let c=0;c<8;c++){

@@ -12,7 +12,7 @@
   "tags": [
    "платформер",
    "Новый год",
-   "ZX Spectrum",
+   "ретро",
    "аркада",
    "боссы"
   ],
@@ -33,7 +33,7 @@
   "tags": [
    "платформер",
    "Новый год",
-   "ZX Spectrum",
+   "ретро",
    "аркада",
    "боссы",
    "черепашка"
@@ -55,7 +55,7 @@
   "tags": [
    "аркада",
    "breakout",
-   "ZX Spectrum"
+   "ретро"
   ],
   "cover": "/games/blok-48/preview.png",
   "html": "/games/blok-48/game.html",
@@ -93,7 +93,7 @@
   "tags": [
    "симулятор",
    "физика",
-   "ZX Spectrum",
+   "ретро",
    "lander"
   ],
   "cover": "/games/luna-48/preview.png",
@@ -131,7 +131,7 @@
   "tags": [
    "шутер",
    "arcade",
-   "ZX Spectrum",
+   "ретро",
    "R-Type",
    "классика"
   ],
@@ -152,7 +152,7 @@
   "tags": [
    "шутер",
    "arcade",
-   "ZX Spectrum",
+   "ретро",
    "galaga"
   ],
   "cover": "/games/star-guard/preview.png",
@@ -195,7 +195,7 @@
    "исследование",
    "боссы",
    "море",
-   "ZX Spectrum"
+   "ретро"
   ],
   "cover": "/games/podvodny-mir/preview.png",
   "html": "/games/podvodny-mir/index.html",

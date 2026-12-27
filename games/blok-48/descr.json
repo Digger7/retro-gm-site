@@ -7,7 +7,7 @@
   "year": 2026,
   "players": 1,
   "controls": "← → / A D или мышь · Пробел / клик — пуск мяча · P — пауза · геймпад: стик/D-pad — движение, A/B/RT — пуск, Start/Y — старт/пауза",
-  "tags": ["аркада", "breakout", "ZX Spectrum"],
+  "tags": ["аркада", "breakout", "ретро"],
   "file": "game.html",
   "cover": "preview.png"
 }

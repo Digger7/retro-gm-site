@@ -1,7 +1,7 @@
 {
   "//": "PWA-манифест. Пути относительные — работают и в корне домена, и на подпути GitHub Pages (owner.github.io/repo/). Иконки сгенерированы из favicon.svg: см. README.",
-  "name": "ZX//ARCADE — ретро-агрегатор игр",
-  "short_name": "ZX ARCADE",
+  "name": "RETRO//ARCADE — ретро-агрегатор игр",
+  "short_name": "RETRO ARCADE",
   "description": "Классические ретро-игры запускаются прямо в браузере. Никаких установок.",
   "lang": "ru",
   "start_url": "./",

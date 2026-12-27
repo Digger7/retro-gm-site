@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ZX//ARCADE — ретро-агрегатор игр</title>
+  <title>RETRO//ARCADE — ретро-агрегатор игр</title>
   <meta name="description" content="Агрегатор классических ретро-игр: аркады, платформеры и головоломки, которые запускаются прямо в браузере.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23000'/><path d='M8 8 L14.06 4.5 A7 7 0 1 0 14.06 11.5 Z' fill='%23ffe135'/></svg>">
   <link rel="manifest" href="manifest.webmanifest">
@@ -14,10 +14,10 @@
   <style>
     /* Критический CSS минимум — тёмный фон и базовая типографика
        отрисуются сразу, не дожидаясь style.css (рваный канал). */
-    :root{--bg:#07070d;--text:#e6e6f0;--muted:#8b8b9e;--zx-cyan:#00ffff;--zx-yellow:#ffff00;
+    :root{--bg:#07070d;--text:#e6e6f0;--muted:#8b8b9e;--retro-cyan:#00ffff;--retro-yellow:#ffff00;
       --term:'VT323','Courier New',monospace;}
     body{margin:0;background:var(--bg);color:var(--text);font-family:var(--term);font-size:18px;line-height:1.5;}
-    a{color:var(--zx-cyan);}
+    a{color:var(--retro-cyan);}
   </style>
 </head>
 <body>
@@ -25,8 +25,8 @@
 
   <!-- ═══ ШАПКА ═══ -->
   <header class="topbar">
-    <a class="logo" href="#/" aria-label="ZX//ARCADE — на главную">
-      <span class="logo-zx">ZX</span><span class="logo-slash">//</span><span class="logo-arcade">ARCADE</span><span class="cursor" aria-hidden="true"></span>
+    <a class="logo" href="#/" aria-label="RETRO//ARCADE — на главную">
+      <span class="logo-retro">RETRO</span><span class="logo-slash">//</span><span class="logo-arcade">ARCADE</span><span class="cursor" aria-hidden="true"></span>
     </a>
     <div class="topbar-right">
       <a class="btn btn-ghost" id="support-link" href="#" target="_blank" rel="noopener"
@@ -113,7 +113,7 @@
   <!-- ═══ ПОДВАЛ ═══ -->
   <footer>
     <div class="rainbow" aria-hidden="true"></div>
-    <p class="footer-basic">10 PRINT "ZX//ARCADE": 20 GOTO 10</p>
+    <p class="footer-basic">10 PRINT "RETRO//ARCADE": 20 GOTO 10</p>
     <p class="footer-dim">© 2026 · сделано в духе Sinclair ZX Spectrum 48K · игры запускаются локально в вашем браузере</p>
   </footer>
 
