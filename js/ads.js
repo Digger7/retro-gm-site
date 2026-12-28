@@ -1,8 +1,8 @@
 /* RETRO//ARCADE — рекламные блоки (монетизация).
  *
- * Конфигурация — web/ads.json:
+ * Конфигурация — web/ads.json (распоряжается только администратор сайта):
  *   enabled — общий выключатель: false полностью отключает рекламу
- *             (слоты и кнопку «РЕКЛАМА» в шапке скрываются).
+ *             (блоки скрываются).
  *   slots   — массив слотов:
  *     rail    — «left» или «right»: боковая колонка для слота;
  *     format  — размер заглушки, например «300x250», «300x600»;
@@ -13,25 +13,21 @@
  *               картинка баннера, iframe или код рекламной сети.
  *   autoplacement.pageId — Яндекс.Автопозиционирование (номер блока). Если
  *               задан, скрипты РСЯ (context.js + ap-loader.js) грузятся
- *               ТОЛЬКО когда реклама реально показывается (согласие дано и
- *               включатель ВКЛ); объявления расставляет Яндекс сам по
- *               контенту. Пока автопозиционирование активно, слоты-заглушки
- *               (без html) не рендерятся — боковые колонки скрываются.
+ *               ТОЛЬКО когда реклама реально показывается (согласие дано);
+ *               объявления расставляет Яндекс сам по контенту. Пока
+ *               автопозиционирование активно, слоты-заглушки (без html)
+ *               не рендерятся — боковые колонки скрываются.
  *
- * Настройка пользователя: кнопка «РЕКЛАМА: ВКЛ/ВЫКЛ» в шапке и параметр
- * ?ads=on|off в URL. Выбор сохраняется в localStorage («retro-arcade-ads»),
- * поэтому реклама остаётся выключенной после перезагрузки страницы.
- * Параметр URL применяется один раз: выбор пишется в localStorage,
- * а сам параметр убирается из адреса.
+ * Посетитель не может выключить рекламу: кнопки «РЕКЛАМА» в шапке и
+ * параметров URL нет — включает и выключает рекламу только администратор
+ * через ads.json.
  *
  * Согласие на cookie (js/consent.js): реклама показывается только после
  * «СОГЛАСЕН» («retro-arcade-consent» = 'granted'). До выбора и при отказе
- * ('denied') блоки скрыты и кнопка «РЕКЛАМА» в шапке тоже — без согласия
- * рекламные сети не показываем, включатель отказ не отменяет. */
+ * ('denied') блоки скрыты — без согласия рекламные сети не показываем. */
 (() => {
   'use strict';
 
-  const LS_KEY = 'retro-arcade-ads';
   const CONSENT_KEY = 'retro-arcade-consent'; // выбор cookie-баннера (js/consent.js)
   const $ = (sel) => document.querySelector(sel);
 
@@ -42,31 +38,10 @@
   const state = {
     configEnabled: true, // выключатель из ads.json
     slots: [],           // слоты из ads.json
-    userOn: true,        // желание пользователя (кнопка / URL / localStorage)
     showing: false,      // показывать ли рекламу прямо сейчас
     autoplacement: null, // pageId Яндекс.Автопозиционирования (или null)
     apLoaded: false,     // скрипты РСЯ уже вставлены на страницу
   };
-
-  /* ---------- хранилище настройки ---------- */
-
-  const readLS = () => { try { return localStorage.getItem(LS_KEY); } catch { return null; } };
-  const writeLS = (v) => { try { localStorage.setItem(LS_KEY, v); } catch { /* приватный режим — не страшно */ } };
-
-  function urlParam() {
-    try {
-      const v = new URLSearchParams(location.search).get('ads');
-      return v === 'on' || v === 'off' ? v : null;
-    } catch { return null; }
-  }
-
-  /* Приоритет: ?ads=… в URL (разово, см. boot) > сохранённый выбор в
-      localStorage > default из ads.json */
-  function resolveUserOn(configEnabled) {
-    const fromLS = readLS();
-    if (fromLS === 'on' || fromLS === 'off') return fromLS === 'on';
-    return configEnabled;
-  }
 
   /* ---------- рендер ---------- */
 
@@ -129,8 +104,9 @@
     }
   }
 
-  /* Согласие на cookie (js/consent.js) приоритетнее кнопки «РЕКЛАМА»:
-     без 'granted' рекламные сети не показываем и включатель скрываем. */
+  /* Согласие на cookie (js/consent.js): без 'granted' рекламные сети
+     не показываем — это требование баннера и политики, а не настройка
+     посетителя (выключить рекламу он не может). */
   function consentState() {
     try {
       const v = localStorage.getItem(CONSENT_KEY);
@@ -138,26 +114,13 @@
     } catch { return null; }
   }
 
-  function renderToggle() {
-    const btn = $('#ads-toggle');
-    if (!btn) return;
-    // Кнопки нет, если рекламой распорядился сайт (enabled: false в
-    // ads.json) или согласия на cookie ещё нет/отказ — включать нельзя.
-    btn.hidden = !state.configEnabled || consentState() !== 'granted';
-    if (btn.hidden) return;
-    btn.textContent = state.userOn ? '📺 РЕКЛАМА: ВКЛ' : '📺 РЕКЛАМА: ВЫКЛ';
-    btn.setAttribute('aria-pressed', String(state.userOn));
-    btn.title = state.userOn
-      ? 'Реклама показывается — нажмите, чтобы отключить рекламные блоки'
-      : 'Реклама отключена — нажмите, чтобы снова показывать рекламные блоки';
-  }
-
   /* Яндекс.Автопозиционирование: два скрипта РСЯ вставляются один раз —
-      только когда реклама реально показывается (согласие дано, включатель
-      ВКЛ). До согласия скрипты не грузятся: куки рекламной сети не
-      устанавливаются (требование cookie-баннера и политики). Уже загруженные
-      скрипты выгрузить нельзя — «РЕКЛАМА: ВЫКЛ» скрывает слоты, но уже
-      расставленные Яндексом объявления останутся до перезагрузки страницы. */
+     только когда реклама реально показывается (согласие дано, enabled
+     в ads.json). До согласия скрипты не грузятся: куки рекламной сети не
+     устанавливаются (требование cookie-баннера и политики). Уже загруженные
+     скрипты выгрузить нельзя: если администратор выключит рекламу в
+     ads.json, уже расставленные Яндексом объявления останутся до
+     перезагрузки страницы. */
   function loadAutoplacement() {
     if (!state.autoplacement || state.apLoaded) return;
     state.apLoaded = true;
@@ -173,40 +136,18 @@
   }
 
   function apply() {
-    state.showing = state.configEnabled && state.userOn && consentState() === 'granted';
-    renderToggle();
+    state.showing = state.configEnabled && consentState() === 'granted';
     renderRails();
     if (state.showing) loadAutoplacement();
   }
 
   /* ---------- события и загрузка ---------- */
 
-  $('#ads-toggle')?.addEventListener('click', () => {
-    state.userOn = !state.userOn;
-    writeLS(state.userOn ? 'on' : 'off');
-    apply();
-  });
-
-  /* Выбор в cookie-баннере (js/consent.js) — перерисовать рекламу и кнопку:
-     «СОГЛАСЕН» включает показ, «ТОЛЬКО НЕОБХОДИМОЕ» скрывает блоки и кнопку. */
-  window.addEventListener('consent:changed', () => {
-    state.userOn = resolveUserOn(state.configEnabled);
-    apply();
-  });
+  /* Выбор в cookie-баннере (js/consent.js) — перерисовать рекламные
+     колонки: «СОГЛАСЕН» включает показ, «ТОЛЬКО НЕОБХОДИМОЕ» скрывает блоки. */
+  window.addEventListener('consent:changed', apply);
 
   async function boot() {
-    /* ?ads=on|off — разовое переопределение: сохраняем выбор в localStorage
-       и убираем параметр из URL, чтобы перезагрузка не отменяла его. */
-    const fromUrl = urlParam();
-    if (fromUrl) {
-      writeLS(fromUrl);
-      try {
-        const url = new URL(location.href);
-        url.searchParams.delete('ads');
-        history.replaceState(null, '', url.toString());
-      } catch { /* file:// или старый браузер — не страшно */ }
-    }
-
     try {
       const res = await fetch('ads.json', { cache: 'no-store' });
       if (res.ok) {
@@ -221,7 +162,6 @@
         }
       }
     } catch { /* конфига нет — реклама не показывается */ }
-    state.userOn = resolveUserOn(state.configEnabled);
     apply();
   }
 

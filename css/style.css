@@ -828,10 +828,6 @@ a.ad-slot:hover .ad-label { color: var(--retro-cyan); }
   margin: 0 auto;
 }
 
-/* кнопка «РЕКЛАМА: ВКЛ/ВЫКЛ» в шапке */
-.ads-toggle { font-size: 9px; padding: 9px 11px; }
-.ads-toggle[hidden] { display: none; }
-
 /* ── подвал ─────────────────────────────────────────────────── */
 footer { margin-top: auto; text-align: center; padding-bottom: 26px; }
 .footer-basic {
