@@ -70,7 +70,7 @@
       </div>
       <div class="info-box">
         <h4>ДЕТАЛИ</h4>
-        <dl><dt>РАЗДЕЛ</dt><dd>Шутеры</dd><dt>АВТОР</dt><dd>OpenCode, 2026</dd><dt>ГОД</dt><dd>2026</dd><dt>ИГРОКОВ</dt><dd>1</dd><dt>УПРАВЛЕНИЕ</dt><dd>← → / A D или мышь · Пробел / клик — огонь · P — пауза · геймпад: стик/D-pad — движение, A — огонь/старт, Start/Y — старт/пауза · на телефоне: ведите пальцем по экрану — корабль летит и стреляет, II — пауза</dd></dl>
+        <dl><dt>РАЗДЕЛ</dt><dd>Шутеры</dd><dt>АВТОР</dt><dd>OpenCode, 2026</dd><dt>ГОД</dt><dd>2026</dd><dt>ИГРОКОВ</dt><dd>1</dd><dt>УПРАВЛЕНИЕ</dt><dd>← → / A D или мышь · Пробел / клик — огонь · P — пауза · геймпад: стик/D-pad — движение, A — огонь/старт, Start/Y — старт/пауза · на телефоне: единый геймпад каталога: ◄ ► корабль, A — огонь (можно и вести пальцем по экрану), II — пауза, удержание ⌂ — выход</dd></dl>
       </div>
     </div>
   </main>
@@ -90,6 +90,16 @@
       document.getElementById('fs-btn').addEventListener('click', function () {
         if (document.fullscreenElement) { document.exitFullscreen(); }
         else if (frame.requestFullscreen) { frame.requestFullscreen(); }
+      });
+    })();
+
+    // удержание Select (⌂) на сенсорном геймпаде игры — выход в каталог
+    (function () {
+      window.addEventListener('message', function (e) {
+        var f = document.getElementById('game-iframe');
+        if (f && e.source === f.contentWindow && e.data && e.data.type === 'retro-arcade:exit') {
+          location.href = '/#/';
+        }
       });
     })();
   </script>

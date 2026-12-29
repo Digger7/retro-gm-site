@@ -13,47 +13,6 @@
     image-rendering:pixelated;image-rendering:crisp-edges}
   .scan{position:absolute;inset:0;pointer-events:none;
     background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px)}
-  /* экранные кнопки для телефона (только на сенсорных устройствах) */
-  .tc{display:none;position:fixed;inset:0;z-index:30;pointer-events:none;
-    font-family:monospace;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-  html.tc-on .tc{display:block}
-  .tc button{pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent;
-    display:flex;align-items:center;justify-content:center;padding:0;margin:0;
-    width:60px;height:60px;border-radius:14px;border:2px solid rgba(200,90,255,.6);
-    background:rgba(10,2,24,.45);color:#cc66ff;font:bold 22px/1 monospace;
-    box-shadow:0 2px 10px rgba(0,0,0,.5);opacity:.8}
-  .tc button.on{background:rgba(200,90,255,.35);color:#fff;border-color:#fff;opacity:1}
-  .tc button[data-k="Space"],.tc button[data-k="Enter"]{width:70px;height:70px;
-    border-color:rgba(255,220,60,.6);color:#ffdc3c;font-size:26px}
-  .tc button[data-k="Space"].on,.tc button[data-k="Enter"].on{background:rgba(255,220,60,.3);color:#fff;border-color:#fff}
-  .tc-pad{position:absolute;bottom:16px;display:flex;gap:10px;align-items:flex-end}
-  .tc-pad.p1{left:14px}
-  .tc-pad.p2{right:14px}
-  .tc.solo .tc-pad.p2{display:none}
-  /* «вниз» — вторая линия, чтобы пульт влезал на узком телефоне даже в кооперативе */
-  .tc button[data-k$="Down"]{position:absolute;bottom:82px;left:6px;width:48px;height:48px;
-    font-size:18px;opacity:.6}
-  .tc button[data-k$="Down"].on{opacity:1}
-  .tc-pad.p2 button[data-k$="Down"]{left:auto;right:6px}
-  .tc button[data-tc="pause"]{position:absolute;top:10px;right:10px;width:42px;height:42px;
-    border-radius:10px;font-size:13px;letter-spacing:-1px;opacity:.7}
-  /* узкий телефон: два пульта должны помещаться рядом, не наползая друг
-     на друга (иначе в кооперативе правый перекрывает клавиши левого) */
-  @media (max-width: 560px){
-    .tc button{width:38px;height:38px;border-radius:11px;font-size:17px}
-    .tc button[data-k="Space"],.tc button[data-k="Enter"]{width:44px;height:44px;font-size:21px}
-    .tc-pad{gap:4px;bottom:12px}
-    .tc-pad.p1{left:6px}
-    .tc-pad.p2{right:6px}
-    .tc button[data-k$="Down"]{width:34px;height:34px;bottom:52px;left:2px;font-size:14px}
-    .tc-pad.p2 button[data-k$="Down"]{left:auto;right:2px}
-    .tc button[data-tc="pause"]{width:36px;height:36px;top:8px;right:8px;font-size:12px}
-  }
-  @media (max-width: 340px){
-    .tc button{width:30px;height:30px;font-size:14px}
-    .tc button[data-k="Space"],.tc button[data-k="Enter"]{width:36px;height:36px;font-size:18px}
-    .tc button[data-k$="Down"]{width:28px;height:28px;bottom:44px}
-  }
 </style>
 </head>
 <body>
@@ -61,21 +20,25 @@
   <canvas id="c"></canvas>
   <div class="scan"></div>
 </div>
-<div class="tc" id="tc" aria-label="Сенсорное управление">
-  <div class="tc-pad p1" aria-label="Игрок 1">
-    <button type="button" data-k="KeyA" aria-label="Игрок 1 влево">◄</button>
-    <button type="button" data-k="KeyS" aria-label="Игрок 1 вниз (соскользнуть с платформы)">▼</button>
-    <button type="button" data-k="KeyD" aria-label="Игрок 1 вправо">►</button>
-    <button type="button" data-k="Space" aria-label="Игрок 1 прыжок">▲</button>
-  </div>
-  <div class="tc-pad p2" aria-label="Игрок 2">
-    <button type="button" data-k="ArrowLeft" aria-label="Игрок 2 влево">◄</button>
-    <button type="button" data-k="ArrowDown" aria-label="Игрок 2 вниз (соскользнуть с платформы)">▼</button>
-    <button type="button" data-k="ArrowRight" aria-label="Игрок 2 вправо">►</button>
-    <button type="button" data-k="Enter" aria-label="Игрок 2 прыжок">▲</button>
-  </div>
-  <button type="button" data-tc="pause" aria-label="Пауза">II</button>
-</div>
+<script>
+/* Единый сенсорный геймпад каталога (web/js/touchpad.js): здесь только то,
+   какая кнопка какую клавишу нажимает. Второй пульт появляется, когда игра
+   стартует в кооперативе (game.js → __retroPad.setPlayers(2)). */
+window.RETRO_PAD = {
+  accent: '#cc66ff', accent2: '#ffdc3c',   // второй пульт — своим цветом
+  players: 1,
+  p1: {
+    dpad: { w: ['KeyA'], e: ['KeyD'], s: ['KeyS'] },
+    ab: { a: { codes: ['Space'], label: '▲', aria: 'Прыжок' } },
+  },
+  p2: {
+    dpad: { w: ['ArrowLeft'], e: ['ArrowRight'], s: ['ArrowDown'] },
+    ab: { a: { codes: ['Enter'], label: '▲', aria: 'Прыжок игрока 2' } },
+  },
+  start: { codes: ['KeyP'] },
+};
+</script>
+<script src="../../js/touchpad.js"></script>
 <script src="levels.js"></script>
 <script src="audio.js"></script>
 <script src="sprites.js"></script>

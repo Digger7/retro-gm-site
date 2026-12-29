@@ -47,7 +47,6 @@ function msg(text, t) { game.msg = { text, t: t || 2.2 }; }
 
 /* ── ввод: клавиатура + два геймпада + сенсор ────────────────── */
 const keys = {};
-const touchKeys = {};
 const IS_TOUCH = (() => {
   const q = /[?&]touch=(1|0)/.exec(location.search);
   if (q) return q[1] === '1';
@@ -103,7 +102,7 @@ function pollGamepads() {
 function padInput(i) {
   /* клавиатура/сенсор + геймпад для игрока i */
   const m = i === 0 ? (game.mode === 0 ? K1_SOLO : K1) : K2;
-  const held = (list) => list.some(c => keys[c] || touchKeys[c]);
+  const held = (list) => list.some(c => keys[c]);
   const g = i === 0 ? gp : gp2;
   return {
     left: held(m.left) || g.left,
@@ -127,7 +126,6 @@ function anyInput() {
 /* клавиатура */
 function releaseKeys() {
   for (const k in keys) keys[k] = false;
-  for (const k in touchKeys) touchKeys[k] = false;
   clearPad(gp); clearPad(gp2);
 }
 addEventListener('keydown', e => {
@@ -147,30 +145,11 @@ document.addEventListener('visibilitychange', () => {
 });
 cv.addEventListener('pointerdown', () => { unlockAudio(); menuConfirm(); });
 
-/* сенсорные кнопки */
-let tcLayer = null;
-if (IS_TOUCH) {
-  document.documentElement.classList.add('tc-on');
-  const layer = document.getElementById('tc');
-  if (layer) {
-    for (const btn of layer.querySelectorAll('button[data-k]')) {
-      const code = btn.dataset.k;
-      const press = e => {
-        e.preventDefault(); unlockAudio();
-        try { btn.setPointerCapture(e.pointerId); } catch (err) {}
-        btn.classList.add('on'); touchKeys[code] = true;
-      };
-      const release = () => { touchKeys[code] = false; btn.classList.remove('on'); };
-      btn.addEventListener('pointerdown', press);
-      btn.addEventListener('pointerup', release);
-      btn.addEventListener('pointercancel', release);
-      btn.addEventListener('lostpointercapture', release);
-      btn.addEventListener('contextmenu', e => e.preventDefault());
-    }
-    const pb = layer.querySelector('button[data-tc="pause"]');
-    if (pb) pb.addEventListener('pointerdown', e => { e.preventDefault(); togglePause(); });
-    tcLayer = layer;
-  }
+/* Сенсорный ввод — единый геймпад каталога (web/js/touchpad.js): он нажимает
+   те же клавиши, что и клавиатура (см. window.RETRO_PAD в index.html).
+   В кооперативе к нему добавляется второй пульт. */
+function setPadPlayers(n) {
+  if (window.__retroPad) window.__retroPad.setPlayers(n);
 }
 
 function unlockAudio() {
@@ -241,7 +220,7 @@ function placePlayers() {
 
 function startGame(mode) {
   game.mode = mode;
-  if (tcLayer) tcLayer.classList.toggle('solo', mode === 0);
+  setPadPlayers(mode === 0 ? 1 : 2);
   game.lives = START_LIVES;
   game.score = 0;
   loadLevel(0);
@@ -954,7 +933,9 @@ let pausePrev = false, escPrev = false;
 function resize() {
   const aw = window.innerWidth || W, ah = window.innerHeight || H;
   const portrait = ah >= aw;
-  const reserve = (IS_TOUCH && portrait) ? Math.min(120, Math.round(ah * 0.24)) : 0;
+  /* полосу под геймпад отмеряет сам модуль (в ландшафте — 0: кластеры
+     встают в боковые поля вокруг картинки) */
+  const reserve = (IS_TOUCH && portrait) ? ((window.__retroPad && window.__retroPad.height) || 0) : 0;
   document.body.style.paddingBottom = reserve ? reserve + 'px' : '';
   const scale = Math.max(0.25, Math.min(aw / W, (ah - reserve) / H));
   const cw = Math.round(W * scale), ch = Math.round(H * scale);

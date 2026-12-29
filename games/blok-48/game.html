@@ -6,29 +6,15 @@
 <link rel="icon" href="data:,">
 <title>БЛОК-48</title>
 <style>
-  html,body{margin:0;height:100%;background:#000;overflow:hidden;
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;box-sizing:border-box;
     display:flex;align-items:center;justify-content:center}
-  .wrap{position:relative;width:min(100vw,133.333vh)}
   canvas{display:block;width:100%;background:#000;touch-action:none;
     image-rendering:pixelated;image-rendering:crisp-edges;cursor:none}
   .scan{position:absolute;inset:0;pointer-events:none;
     background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px)}
-  /* экранные кнопки для телефона */
-  .tc{display:none;position:fixed;inset:0;z-index:30;pointer-events:none;
-    font-family:monospace;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-  html.tc-on .tc{display:block}
-  .tc button{pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent;
-    display:flex;align-items:center;justify-content:center;padding:0;margin:0;
-    width:64px;height:64px;border-radius:14px;border:2px solid rgba(0,255,255,.6);
-    background:rgba(0,0,0,.4);color:#00ffff;font:bold 24px/1 monospace;
-    box-shadow:0 2px 10px rgba(0,0,0,.5);opacity:.8}
-  .tc button.on{background:rgba(0,255,255,.35);color:#fff;border-color:#fff;opacity:1}
-  .tc button[data-tc="launch"]{position:absolute;right:14px;bottom:14px;width:84px;height:64px;
-    border-color:rgba(255,255,0,.65);color:#ffff00;font-size:15px;letter-spacing:1px}
-  .tc button[data-tc="launch"].on{background:rgba(255,255,0,.3);color:#fff;border-color:#fff}
-  .tc button[data-tc="pause"]{position:absolute;top:10px;right:10px;width:42px;height:42px;
-    border-radius:10px;font-size:13px;letter-spacing:-1px;opacity:.7}
-  .tc-cl{position:absolute;left:14px;bottom:14px;display:flex;gap:10px}
+  /* полоса под сенсорный геймпад: --rp-h выставляет web/js/touchpad.js */
+  body{padding-bottom:var(--rp-h,0px)}
+  .wrap{position:relative;width:min(100vw,calc((100vh - var(--rp-h,0px))*1.33333))}
 </style>
 </head>
 <body>
@@ -36,14 +22,17 @@
   <canvas id="c" width="256" height="192"></canvas>
   <div class="scan"></div>
 </div>
-<div class="tc" id="tc" aria-label="Сенсорное управление">
-  <div class="tc-cl">
-    <button type="button" data-tc="left" aria-label="Влево">◄</button>
-    <button type="button" data-tc="right" aria-label="Вправо">►</button>
-  </div>
-  <button type="button" data-tc="launch" aria-label="Пуск мяча">ПУСК</button>
-  <button type="button" data-tc="pause" aria-label="Пауза">II</button>
-</div>
+<script>
+/* Единый сенсорный геймпад каталога (web/js/touchpad.js): здесь только
+   соответствие кнопок клавишам. Перетаскивание пальцем по экрану работает. */
+window.RETRO_PAD={
+  accent:'#00ffff',
+  p1:{ dpad:{ w:['ArrowLeft'], e:['ArrowRight'] },
+       ab:{ a:{ codes:['Space'], label:'●', aria:'Пуск мяча' } } },
+  start:{ codes:['KeyP'] },
+};
+</script>
+<script src="../../js/touchpad.js"></script>
 <script>
 'use strict';
 const W=256,H=192,HUD=16;
@@ -132,8 +121,8 @@ function moveBall(h){
 function update(dt){
   if(state!=='play'||paused)return;
   let dir=0;
-  if(keys.ArrowLeft||keys.KeyA||gp.left||tc.left)dir-=1;
-  if(keys.ArrowRight||keys.KeyD||gp.right||tc.right)dir+=1;
+  if(keys.ArrowLeft||keys.KeyA||gp.left)dir-=1;
+  if(keys.ArrowRight||keys.KeyD||gp.right)dir+=1;
   if(dir){paddle.x+=dir*140*dt;mouseActive=false;}
   else if(mouseActive&&mouseX!=null)paddle.x=mouseX-paddle.w/2;
   paddle.x=Math.max(0,Math.min(W-paddle.w,paddle.x));
@@ -240,41 +229,15 @@ function touchDone(e){
 cv.addEventListener('touchend',touchDone);
 cv.addEventListener('touchcancel',()=>{tDrag=null;});
 
-/* ── сенсорные кнопки ────────────────────────────────────────── */
+/* Сенсорный ввод — единый геймпад каталога (web/js/touchpad.js): он нажимает
+   обычные клавиши игры, настройка — window.RETRO_PAD выше. IS_TOUCH остаётся
+   нужным для подсказок на экране. */
 const IS_TOUCH=(()=>{
   const q=/[?&]touch=(1|0)/.exec(location.search);
   if(q)return q[1]==='1';
   return (window.matchMedia&&matchMedia('(pointer: coarse)').matches)||
     (navigator.maxTouchPoints||0)>0;
 })();
-const tc={left:false,right:false};
-let tcStart=false;
-if(IS_TOUCH){
-  document.documentElement.classList.add('tc-on');
-  const layer=document.getElementById('tc');
-  if(layer)for(const btn of layer.querySelectorAll('button[data-tc]')){
-    const name=btn.dataset.tc;
-    const press=e=>{
-      e.preventDefault();
-      if(name==='pause'){if(state==='play')paused=!paused;return;}
-      try{btn.setPointerCapture(e.pointerId);}catch(err){}
-      btn.classList.add('on');
-      if(name==='launch'){launch();return;}
-      tc[name]=true;tcStart=true;
-    };
-    const release=()=>{
-      if(name==='pause')return;
-      if(name==='launch'){btn.classList.remove('on');return;}
-      tc[name]=false;btn.classList.remove('on');
-    };
-    btn.addEventListener('pointerdown',press);
-    btn.addEventListener('pointerup',release);
-    btn.addEventListener('pointercancel',release);
-    btn.addEventListener('lostpointercapture',release);
-    btn.addEventListener('contextmenu',e=>e.preventDefault());
-  }
-}
-
 /* ---------- геймпад ---------- */
 const GP_DEAD=0.3;
 const gp={left:false,right:false};
@@ -302,7 +265,6 @@ function pollGamepad(){
 let last=performance.now();
 function frame(now){
   const dt=Math.min((now-last)/1000,0.05);last=now;t+=dt;
-  if(tcStart){if(state==='title'||state==='over')launch();tcStart=false;}
   pollGamepad();update(dt);draw();
   requestAnimationFrame(frame);
 }

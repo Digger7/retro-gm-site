@@ -6,41 +6,18 @@
 <link rel="icon" href="data:,">
 <title>ТАНКИ-48</title>
 <style>
-  html,body{margin:0;height:100%;background:#000;overflow:hidden;
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;box-sizing:border-box;
     display:flex;align-items:center;justify-content:center}
-  .wrap{position:relative;width:min(100vw,133.333vh)}
+  /* два пульта шире, чем поля вокруг картинки 4:3, поэтому геймпад отнимает
+     место сам: --rp-h (портрет) и --rp-side (ландшафт) выставляет модуль
+     web/js/touchpad.js */
+  body{padding:0 var(--rp-side,0px) var(--rp-h,0px)}
+  .wrap{position:relative;
+    width:min(calc(100vw - var(--rp-side,0px)*2),calc((100vh - var(--rp-h,0px))*1.33333))}
   canvas{display:block;width:100%;height:auto;background:#000;touch-action:none;
     image-rendering:pixelated;image-rendering:crisp-edges;cursor:none}
   .scan{position:absolute;inset:0;pointer-events:none;
     background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px)}
-  /* сенсорные пульты двух игроков (телефон/планшет) */
-  .tc{display:none;position:fixed;inset:0;z-index:30;pointer-events:none;
-    font-family:monospace;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-  html.tc-on .tc{display:block}
-  .tc-pad{position:absolute;bottom:10px;display:grid;
-    grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:2px}
-  .tc-pad.p1{left:10px}
-  .tc-pad.p2{right:10px}
-  .tc-pad button,.tc button[data-tc="pause"]{pointer-events:auto;touch-action:none;
-    -webkit-tap-highlight-color:transparent;display:flex;align-items:center;justify-content:center;
-    padding:0;margin:0;border-radius:12px;border:2px solid rgba(0,255,255,.65);
-    background:rgba(0,0,0,.42);color:#00ffff;font:bold 16px/1 monospace;opacity:.82;
-    box-shadow:0 2px 8px rgba(0,0,0,.5)}
-  .tc-pad.p2 button{border-color:rgba(255,0,255,.65);color:#ff00ff}
-  .tc-pad button.on{background:rgba(0,255,255,.35);color:#fff;border-color:#fff;opacity:1}
-  .tc-pad.p2 button.on{background:rgba(255,0,255,.35)}
-  .tc-pad button[data-k="Space"],.tc-pad button[data-k="Enter"]{
-    font-size:19px;border-color:rgba(255,255,0,.7);color:#ffff00}
-  .tc-pad button[data-k="Space"].on,.tc-pad button[data-k="Enter"].on{
-    background:rgba(255,255,0,.3);color:#fff;border-color:#fff}
-  .tc-pad [data-c="u"]{grid-column:2;grid-row:1}
-  .tc-pad [data-c="l"]{grid-column:1;grid-row:2}
-  .tc-pad [data-c="r"]{grid-column:3;grid-row:2}
-  .tc-pad [data-c="d"]{grid-column:2;grid-row:3}
-  .tc-pad.p1 [data-c="f"]{grid-column:3;grid-row:3}
-  .tc-pad.p2 [data-c="f"]{grid-column:1;grid-row:3}
-  .tc button[data-tc="pause"]{position:absolute;top:10px;right:10px;width:42px;height:42px;
-    border-radius:10px;font-size:13px;letter-spacing:-1px;opacity:.7}
 </style>
 </head>
 <body>
@@ -48,23 +25,19 @@
   <canvas id="c" width="256" height="192"></canvas>
   <div class="scan"></div>
 </div>
-<div class="tc" id="tc" aria-label="Сенсорное управление">
-  <div class="tc-pad p1" aria-label="Игрок 1">
-    <button type="button" data-k="KeyW" data-c="u" aria-label="Игрок 1 вперёд">▲</button>
-    <button type="button" data-k="KeyA" data-c="l" aria-label="Игрок 1 влево">◄</button>
-    <button type="button" data-k="KeyD" data-c="r" aria-label="Игрок 1 вправо">►</button>
-    <button type="button" data-k="KeyS" data-c="d" aria-label="Игрок 1 назад">▼</button>
-    <button type="button" data-k="Space" data-c="f" aria-label="Игрок 1 огонь">✦</button>
-  </div>
-  <div class="tc-pad p2" aria-label="Игрок 2">
-    <button type="button" data-k="ArrowUp" data-c="u" aria-label="Игрок 2 вперёд">▲</button>
-    <button type="button" data-k="ArrowLeft" data-c="l" aria-label="Игрок 2 влево">◄</button>
-    <button type="button" data-k="ArrowRight" data-c="r" aria-label="Игрок 2 вправо">►</button>
-    <button type="button" data-k="ArrowDown" data-c="d" aria-label="Игрок 2 назад">▼</button>
-    <button type="button" data-k="Enter" data-c="f" aria-label="Игрок 2 огонь">✦</button>
-  </div>
-  <button type="button" data-tc="pause" aria-label="Пауза">II</button>
-</div>
+<script>
+/* Единый сенсорный геймпад каталога (web/js/touchpad.js): два пульта —
+   игроку 1 крестовина слева, игроку 2 справа; A у каждого своя кнопка огня. */
+window.RETRO_PAD={
+  accent:'#00ffff', accent2:'#ff00ff', players:2, fullCanvas:true,
+  p1:{ dpad:{ n:['KeyW'], s:['KeyS'], w:['KeyA'], e:['KeyD'] },
+       ab:{ a:{ codes:['Space'], label:'✦', aria:'Игрок 1 огонь' } } },
+  p2:{ dpad:{ n:['ArrowUp'], s:['ArrowDown'], w:['ArrowLeft'], e:['ArrowRight'] },
+       ab:{ a:{ codes:['Enter'], label:'✦', aria:'Игрок 2 огонь' } } },
+  start:{ codes:['KeyP'] },
+};
+</script>
+<script src="../../js/touchpad.js"></script>
 <script>
 'use strict';
 /* ТАНКИ-48 — дуэль двух танков на одной клавиатуре (в духе классических танковых аркад).
@@ -271,6 +244,7 @@ addEventListener('keydown',e=>{
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Enter'].includes(e.code)) e.preventDefault();
   keys[e.code]=true;
   ac();
+  ac();
   if(e.code==='KeyP'&&state==='play') paused=!paused;
   if((state==='boot'||state==='title')&&(e.code==='Space'||e.code==='Enter')){
     resetMatch(); beep(880,0.08,'square',0.1);
@@ -285,46 +259,15 @@ cv.addEventListener('pointerdown',()=>{ // без preventDefault: клик до�
   if(state==='boot'||state==='title'||state==='over') resetMatch();
 });
 
-/* ── сенсорное управление: два экранных пульта ───────────────── */
+/* ── сенсорный ввод: два единых геймпада каталога (web/js/touchpad.js) ──
+   Кнопки нажимают клавиши игроков, отдельной обвязки здесь нет. */
 const IS_TOUCH=(()=>{
   const q=/[?&]touch=(1|0)/.exec(location.search);
   if(q)return q[1]==='1';
   return (window.matchMedia&&matchMedia('(pointer: coarse)').matches)||
     (navigator.maxTouchPoints||0)>0;
 })();
-const touchKeys={};
-if(IS_TOUCH){
-  document.documentElement.classList.add('tc-on');
-  const layer=document.getElementById('tc');
-  if(layer){
-    for(const btn of layer.querySelectorAll('button[data-k]')){
-      const code=btn.dataset.k;
-      const press=e=>{
-        e.preventDefault(); ac();
-        if(state==='boot')return;
-        try{btn.setPointerCapture(e.pointerId);}catch(err){}
-        btn.classList.add('on');touchKeys[code]=true;
-        if(state==='title'||state==='over'){
-          const wasOver=state==='over';
-          resetMatch();
-          if(!wasOver)beep(880,0.08,'square',0.1);
-        }
-      };
-      const release=()=>{touchKeys[code]=false;btn.classList.remove('on');};
-      btn.addEventListener('pointerdown',press);
-      btn.addEventListener('pointerup',release);
-      btn.addEventListener('pointercancel',release);
-      btn.addEventListener('lostpointercapture',release);
-      btn.addEventListener('contextmenu',e=>e.preventDefault());
-    }
-    const pb=layer.querySelector('button[data-tc="pause"]');
-    if(pb)pb.addEventListener('pointerdown',e=>{
-      e.preventDefault();
-      if(state==='play')paused=!paused;
-    });
-  }
-}
-function isDown(code){return !!(keys[code]||touchKeys[code]);}
+function isDown(code){return !!keys[code];}
 
 /* ---------- геймпад ----------
    1-й геймпад — игрок 1 (его клавиши: WASD+Пробел),
@@ -628,20 +571,20 @@ function drawBoot(){
 
 function drawTitle(){
   txt('ТАНКИ-48',W/2,26,'#FFFFFF','b','center');
-  txt(IS_TOUCH?'ДУЭЛЬ: КЛАВИАТУРА · ПАДЫ · ЭКРАН':'ДУЭЛЬ НА КЛАВИАТУРЕ ИЛИ ДВУХ ПАДАХ',W/2,44,'#00FFFF','','center');
+  txt(IS_TOUCH?'ДУЭЛЬ НА ОДНОМ ЭКРАНЕ':'ДУЭЛЬ НА КЛАВИАТУРЕ ИЛИ ДВУХ ПАДАХ',W/2,44,'#00FFFF','','center');
   // карточки игроков
   cx.strokeStyle='#00FFFF'; cx.strokeRect(14.5,62.5,100,64);
   txt('ИГРОК 1',64,68,'#00FFFF','b','center');
-  txt(IS_TOUCH?'ПАД СЛЕВА · ЭКРАН':'W A S D / ПАД 1',64,86,'#FFFFFF','','center');
-  txt(IS_TOUCH?'✦ — огонь':'Пробел/A — огонь',64,100,'#FFFF00','','center');
+  txt(IS_TOUCH?'КРЕСТОВИНА + A':'W A S D / ПАД 1',64,86,'#FFFFFF','','center');
+  txt(IS_TOUCH?'A — огонь':'Пробел/A — огонь',64,100,'#FFFF00','','center');
   txt('сбей все 3 жизни',64,114,'#00FF00','','center');
   cx.strokeStyle='#FF00FF'; cx.strokeRect(141.5,62.5,100,64);
   txt('ИГРОК 2',191,68,'#FF00FF','b','center');
-  txt(IS_TOUCH?'ПАД СПРАВА · ЭКРАН':'← ↑ ↓ → / ПАД 2',191,86,'#FFFFFF','','center');
-  txt(IS_TOUCH?'✦ — огонь':'Enter/A — огонь',191,100,'#FFFF00','','center');
+  txt(IS_TOUCH?'КРЕСТОВИНА + A':'← ↑ ↓ → / ПАД 2',191,86,'#FFFFFF','','center');
+  txt(IS_TOUCH?'A — огонь':'Enter/A — огонь',191,100,'#FFFF00','','center');
   txt('стены ломаются!',191,114,'#FF8000','','center');
   txt('БОНУСЫ: ★ скорострельность · ● щит · ♥ жизнь',W/2,140,'#00FF00','','center');
-  if(Math.floor(t*2)%2) txt(IS_TOUCH?'КАСАНИЕ / ПУСК — СТАРТ':'ПРОБЕЛ / КЛИК / A / START — СТАРТ',W/2,160,'#FFFFFF','b','center');
+  if(Math.floor(t*2)%2) txt(IS_TOUCH?'A / КАСАНИЕ — СТАРТ':'ПРОБЕЛ / КЛИК / A / START — СТАРТ',W/2,160,'#FFFFFF','b','center');
 }
 
 function drawOverlay(){
@@ -666,7 +609,7 @@ function drawOverlay(){
     txt('ИГРОК '+winner+' ПОБЕДИЛ!',W/2,64,col,'b','center');
     txt('ФРАГИ '+tanks[0].score+':'+tanks[1].score,W/2,86,'#FFFF00','b','center');
     txt('ВРЕМЯ ДУЭЛИ: '+Math.floor(matchT/60)+':'+String(Math.floor(matchT%60)).padStart(2,'0'),W/2,104,'#FFFFFF','','center');
-    if(Math.floor(t*2)%2) txt(IS_TOUCH?'КАСАНИЕ / ✦ — РЕВАНШ':'ПРОБЕЛ / A / START — РЕВАНШ',W/2,130,'#FFFFFF','','center');
+    if(Math.floor(t*2)%2) txt(IS_TOUCH?'A / КАСАНИЕ — РЕВАНШ':'ПРОБЕЛ / A / START — РЕВАНШ',W/2,130,'#FFFFFF','','center');
   }
 }
 

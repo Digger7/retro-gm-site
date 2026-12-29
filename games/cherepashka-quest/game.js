@@ -66,6 +66,10 @@ window.addEventListener('keydown', e => {
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
 });
+/* Звук будится настоящим жестом: клик/касание по картинке ИЛИ по кнопкам
+   сенсорного геймпада (его pointerdown всплывает сюда; клавиши, которые он
+   нажимает, синтетические и жестом не считаются). */
+document.addEventListener('pointerdown', unlockAudio, { passive: true });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
 
 function canvasToGame(clientX, clientY) {
@@ -91,41 +95,15 @@ cv.addEventListener('touchstart', e => {
   e.preventDefault();
 }, { passive: false });
 
-/* ── сенсорное управление (телефоны/планшеты) ────────────────── */
+/* ── сенсорный ввод: единый геймпад каталога (web/js/touchpad.js) ──
+   Кнопки на экране настраиваются в index.html (window.RETRO_PAD) и
+   нажимают обычные клавиши игры, поэтому отдельной обработки здесь нет. */
 const IS_TOUCH = (() => {
   const q = /[?&]touch=(1|0)/.exec(location.search);
   if (q) return q[1] === '1';
   return (window.matchMedia && matchMedia('(pointer: coarse)').matches) ||
     (navigator.maxTouchPoints || 0) > 0;
 })();
-const tc = { left: false, right: false, jump: false, fire: false };
-let tcStart = false;                               // нажатие кнопки на титуле/финале
-if (IS_TOUCH) {
-  document.documentElement.classList.add('tc-on');
-  const layer = document.getElementById('tc');
-  if (layer) {
-    for (const btn of layer.querySelectorAll('button[data-tc]')) {
-      const name = btn.dataset.tc;
-      const press = e => {
-        e.preventDefault();
-        if (name === 'pause') { togglePause(); return; }
-        try { btn.setPointerCapture(e.pointerId); } catch (err) {}
-        tc[name] = true; btn.classList.add('on');
-        tcStart = true;
-        unlockAudio();
-      };
-      const release = () => {
-        if (name === 'pause') return;
-        tc[name] = false; btn.classList.remove('on');
-      };
-      btn.addEventListener('pointerdown', press);
-      btn.addEventListener('pointerup', release);
-      btn.addEventListener('pointercancel', release);
-      btn.addEventListener('lostpointercapture', release);
-      btn.addEventListener('contextmenu', e => e.preventDefault());
-    }
-  }
-}
 
 /* ── звук: WebAudio-чиптюн ───────────────────────────────────── */
 let AC = null, musicGain = null, sfxGain = null;
@@ -828,13 +806,13 @@ function updateHero(dt) {
   const h = game.hero;
   const gp = gpState();
   let mx = 0;
-  if (keyDown('ArrowLeft', 'KeyA') || tc.left) mx -= 1;
-  if (keyDown('ArrowRight', 'KeyD') || tc.right) mx += 1;
+  if (keyDown('ArrowLeft', 'KeyA')) mx -= 1;
+  if (keyDown('ArrowRight', 'KeyD')) mx += 1;
   if (gp.mx) mx = gp.mx;
   if (mx !== 0) h.dir = mx > 0 ? 1 : -1;
   h.vx = mx * RUN;
 
-  const jumpNow = keyDown('ArrowUp', 'KeyW', 'Space') || gp.jump || tc.jump;
+  const jumpNow = keyDown('ArrowUp', 'KeyW', 'Space') || gp.jump;
   if (jumpNow && !gpJumpPrev && h.onGround) { h.vy = -JUMP_V; sfxJump(); }
   gpJumpPrev = jumpNow;
 
@@ -846,7 +824,7 @@ function updateHero(dt) {
 
   /* выстрел */
   const fireMouse = mousePressed;
-  const fireNow = fireMouse || keyDown('KeyF') || gp.fire || tc.fire;
+  const fireNow = fireMouse || keyDown('KeyF') || gp.fire;
   if (fireNow && h.cool <= 0) { shoot(fireMouse); h.cool = SHOT_CD; }
   mousePressed = false;
 
@@ -1442,7 +1420,7 @@ function frame(ts) {
   const gp = gpState();
   const gpStartNow = gp.start && !gpStartPrev;
   const gpAStartNow = gp.jump && !gpStartAPrev;   // A — как Пробел/клик на экранах старта
-  const startNow = (mousePressed || tcStart || keyDown('Space', 'Enter') || gpStartNow || gpAStartNow);
+  const startNow = (mousePressed || keyDown('Space', 'Enter') || gpStartNow || gpAStartNow);
 
   if (game.state === 'title') {
     if (startNow) {
@@ -1481,7 +1459,6 @@ function frame(ts) {
   }
   gpStartPrev = gp.start;
   gpStartAPrev = gp.jump;
-  tcStart = false;
   requestAnimationFrame(frame);
 }
 
@@ -1508,7 +1485,9 @@ function resize() {
   const aw = window.innerWidth || W, ah = window.innerHeight || H;
   const portrait = ah >= aw;
   /* на телефоне в портретной ориентации оставляем полосу под кнопки */
-  const reserve = (IS_TOUCH && portrait) ? Math.min(110, Math.round(ah * 0.22)) : 0;
+  /* полосу под кнопки отмеряет сам сенсорный геймпад (в ландшафте — 0:
+     кластеры встают в боковые поля вокруг картинки) */
+  const reserve = (IS_TOUCH && portrait) ? ((window.__retroPad && window.__retroPad.height) || 0) : 0;
   document.body.style.paddingBottom = reserve ? reserve + 'px' : '';
   const scale = Math.max(0.25, Math.min(aw / W, (ah - reserve) / H));
   const cw = Math.round(W * scale), ch = Math.round(H * scale);

@@ -70,7 +70,7 @@
       </div>
       <div class="info-box">
         <h4>ДЕТАЛИ</h4>
-        <dl><dt>РАЗДЕЛ</dt><dd>Аркады</dd><dt>АВТОР</dt><dd>OpenCode, 2026</dd><dt>ГОД</dt><dd>2026</dd><dt>ИГРОКОВ</dt><dd>2</dd><dt>УПРАВЛЕНИЕ</dt><dd>Игрок 1: W A S D + Пробел · Игрок 2: ← ↑ ↓ → + Enter · P — пауза (нужна одна клавиатура на двоих) · либо два геймпада: первый — игрок 1, второй — игрок 2; A/B/X/RT — огонь/старт, Start/Y — старт/пауза/реванш · на телефоне: два экранных пульта — слева игрок 1, справа игрок 2 (✦ — огонь), II — пауза</dd></dl>
+        <dl><dt>РАЗДЕЛ</dt><dd>Аркады</dd><dt>АВТОР</dt><dd>OpenCode, 2026</dd><dt>ГОД</dt><dd>2026</dd><dt>ИГРОКОВ</dt><dd>2</dd><dt>УПРАВЛЕНИЕ</dt><dd>Игрок 1: W A S D + Пробел · Игрок 2: ← ↑ ↓ → + Enter · P — пауза (нужна одна клавиатура на двоих) · либо два геймпада: первый — игрок 1, второй — игрок 2; A/B/X/RT — огонь/старт, Start/Y — старт/пауза/реванш · на телефоне: единый геймпад каталога, два пульта: игроку 1 крестовина и A слева, игроку 2 — справа; II — пауза, удержание ⌂ — выход</dd></dl>
       </div>
     </div>
   </main>
@@ -90,6 +90,16 @@
       document.getElementById('fs-btn').addEventListener('click', function () {
         if (document.fullscreenElement) { document.exitFullscreen(); }
         else if (frame.requestFullscreen) { frame.requestFullscreen(); }
+      });
+    })();
+
+    // удержание Select (⌂) на сенсорном геймпаде игры — выход в каталог
+    (function () {
+      window.addEventListener('message', function (e) {
+        var f = document.getElementById('game-iframe');
+        if (f && e.source === f.contentWindow && e.data && e.data.type === 'retro-arcade:exit') {
+          location.href = '/#/';
+        }
       });
     })();
   </script>

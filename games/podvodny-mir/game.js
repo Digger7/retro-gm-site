@@ -47,7 +47,8 @@ function fit() {
   const aw = window.innerWidth || W, ah = window.innerHeight || H;
   const portrait = ah >= aw;
   /* в портретной ориентации оставляем полосу под джойстик и кнопки */
-  const reserve = (IS_TOUCH && portrait) ? Math.min(150, Math.round(ah * 0.28)) : 0;
+  /* полосу под геймпад отмеряет сам модуль (в ландшафте — 0) */
+  const reserve = (IS_TOUCH && portrait) ? ((window.__retroPad && window.__retroPad.height) || 0) : 0;
   document.body.style.paddingBottom = reserve ? reserve + 'px' : '';
   const s = Math.max(0.25, Math.min(aw / W, (ah - reserve) / H));
   SCALE = s;
@@ -715,71 +716,9 @@ window.addEventListener('keyup', e => { keys[e.code] = false; });
 cv.addEventListener('mousedown', () => { primaryAction(); unlockAudio(); });
 cv.addEventListener('touchstart', e => { primaryAction(); unlockAudio(); e.preventDefault(); }, { passive: false });
 
-/* ── сенсорное управление: джойстик + кнопки ─────────────────── */
-const tcS = { id: null, fwd: 0, turn: 0 };
-const tc = { up: 0, down: 0, attack: false };
-if (IS_TOUCH) {
-  document.documentElement.classList.add('tc-on');
-  const stick = document.getElementById('tc-stick');
-  const knob = document.getElementById('tc-knob');
-  const setStick = e => {
-    const r = stick.getBoundingClientRect();
-    let dx = e.clientX - (r.left + r.width / 2);
-    let dy = e.clientY - (r.top + r.height / 2);
-    const R = r.width * 0.34, d = Math.hypot(dx, dy);
-    if (d > R) { dx *= R / d; dy *= R / d; }
-    const dz = R * 0.22;
-    tcS.turn = Math.abs(dx) > dz ? dx / R : 0;
-    tcS.fwd = Math.abs(dy) > dz ? -dy / R : 0;
-    knob.style.transform = `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)`;
-    knob.classList.toggle('on', d > dz);
-  };
-  const dropStick = e => {
-    if (tcS.id !== null && e.pointerId !== tcS.id) return;
-    tcS.id = null; tcS.fwd = 0; tcS.turn = 0;
-    knob.style.transform = ''; knob.classList.remove('on');
-  };
-  if (stick) {
-    stick.addEventListener('pointerdown', e => {
-      e.preventDefault();
-      if (tcS.id !== null) return;
-      tcS.id = e.pointerId;
-      try { stick.setPointerCapture(e.pointerId); } catch (err) {}
-      unlockAudio();
-      setStick(e);
-    });
-    stick.addEventListener('pointermove', e => { if (e.pointerId === tcS.id) { e.preventDefault(); setStick(e); } });
-    stick.addEventListener('pointerup', dropStick);
-    stick.addEventListener('pointercancel', dropStick);
-    stick.addEventListener('lostpointercapture', dropStick);
-  }
-  const layer = document.getElementById('tc');
-  if (layer) {
-    for (const btn of layer.querySelectorAll('button[data-tc]')) {
-      const name = btn.dataset.tc;
-      const press = e => {
-        e.preventDefault();
-        if (name === 'pause') { togglePause(); return; }
-        try { btn.setPointerCapture(e.pointerId); } catch (err) {}
-        if (name === 'attack') { tc.attack = true; primaryAction(); }
-        else tc[name] = 1;
-        btn.classList.add('on');
-        unlockAudio();
-      };
-      const release = () => {
-        if (name === 'pause') return;
-        if (name === 'attack') tc.attack = false; else tc[name] = 0;
-        btn.classList.remove('on');
-      };
-      btn.addEventListener('pointerdown', press);
-      btn.addEventListener('pointerup', release);
-      btn.addEventListener('pointercancel', release);
-      btn.addEventListener('lostpointercapture', release);
-      btn.addEventListener('contextmenu', e => e.preventDefault());
-    }
-  }
-}
-
+/* ── сенсорный ввод: единый геймпад каталога (web/js/touchpad.js) ──
+   Он нажимает те же клавиши, что и клавиатура (настройка — window.RETRO_PAD
+   в index.html), поэтому здесь только резерв полосы под кнопки. */
 function keyDown(...codes) { return codes.some(c => keys[c]); }
 
 function gpState() {
@@ -1281,11 +1220,9 @@ function update(dt) {
   if (keyDown('KeyD', 'ArrowRight')) turn += 1;
   if (keyDown('ShiftLeft', 'ShiftRight')) up += 1;
   if (keyDown('ControlLeft', 'ControlRight', 'KeyC')) up -= 1;
-  fwd += gp.fwd + tcS.fwd; turn += gp.turn + tcS.turn;
+  fwd += gp.fwd; turn += gp.turn;
   if (gp.up) up += 1;
   if (gp.down) up -= 1;
-  if (tc.up) up += 1;
-  if (tc.down) up -= 1;
   fwd = Math.max(-1, Math.min(1, fwd));
   turn = Math.max(-1, Math.min(1, turn));
   up = Math.max(-1, Math.min(1, up));
@@ -1308,7 +1245,7 @@ function update(dt) {
   player.pos[2] = Math.max(-HALF + 2, Math.min(HALF - 2, player.pos[2]));
   player.pos[1] = Math.max(1.4, Math.min(WATER_Y - 1.5, player.pos[1]));
 
-  if (keyDown('Space') || gp.attack || tc.attack) playerAttack();
+  if (keyDown('Space') || gp.attack) playerAttack();
   player.swingT += dt;
   if (player.swingT > 0.35) player.swingT = 0;
   player.attackCD = Math.max(0, player.attackCD - dt);
@@ -1666,8 +1603,8 @@ function drawTitle() {
   drawTextC('8 ГЛАВ · КОРАЛЛЫ · СОКРОВИЩА · 8 БОССОВ', 100, P.cyan, 1);
   if (((titleT * 2) | 0) % 2 === 0) drawTextC(IS_TOUCH ? 'КАСАНИЕ — СТАРТ' : 'ПРОБЕЛ / A / КЛИК — СТАРТ', 126, P.white, 1);
   if (IS_TOUCH) {
-    drawTextC('ДЖОЙСТИК — ПЛЫТЬ · ▲▼ — ВВЕРХ/ВНИЗ', 142, P.lgrey, 1);
-    drawTextC('✦ — МЕЧ · II — ПАУЗА', 154, P.lgrey, 1);
+    drawTextC('КРЕСТОВИНА — ПЛЫТЬ И ПОВОРОТ', 142, P.lgrey, 1);
+    drawTextC('A — МЕЧ · B/Y — ВВЕРХ/ВНИЗ · II — ПАУЗА', 154, P.lgrey, 1);
   } else {
     drawTextC('W/S — ВПЕРЁД/НАЗАД · A/D — ПОВОРОТ', 142, P.lgrey, 1);
     drawTextC('SHIFT — ВВЕРХ · CTRL — ВНИЗ · ПРОБЕЛ — МЕЧ', 154, P.lgrey, 1);

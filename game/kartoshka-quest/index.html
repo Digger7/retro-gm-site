@@ -70,7 +70,7 @@
       </div>
       <div class="info-box">
         <h4>ДЕТАЛИ</h4>
-        <dl><dt>РАЗДЕЛ</dt><dd>Платформеры</dd><dt>АВТОР</dt><dd>OpenCode, 2026</dd><dt>ГОД</dt><dd>2026</dd><dt>ИГРОКОВ</dt><dd>2</dd><dt>УПРАВЛЕНИЕ</dt><dd>Игрок 1: A D — движение · W / Пробел — прыжок · S — вниз с односторонней платформы (вниз+прыжок) · Игрок 2: ← → — движение · ↑ / Enter — прыжок · ↓ — вниз · P / Esc — пауза · геймпад 1 → игрок 1, геймпад 2 → игрок 2 (стик/D-pad — движение, A — прыжок, Start — пауза) · на телефоне: два пульта ◄ ▼ ► ▲ (левый — игрок 1, правый — игрок 2), II — пауза</dd></dl>
+        <dl><dt>РАЗДЕЛ</dt><dd>Платформеры</dd><dt>АВТОР</dt><dd>OpenCode, 2026</dd><dt>ГОД</dt><dd>2026</dd><dt>ИГРОКОВ</dt><dd>2</dd><dt>УПРАВЛЕНИЕ</dt><dd>Игрок 1: A D — движение · W / Пробел — прыжок · S — вниз с односторонней платформы (вниз+прыжок) · Игрок 2: ← → — движение · ↑ / Enter — прыжок · ↓ — вниз · P / Esc — пауза · геймпад 1 → игрок 1, геймпад 2 → игрок 2 (стик/D-pad — движение, A — прыжок, Start — пауза) · на телефоне: единый геймпад каталога: ◄ ► движение, ▼ — соскок с платформы, A — прыжок; в кооперативе справа второй пульт своим цветом; II — пауза, удержание ⌂ — выход</dd></dl>
       </div>
     </div>
   </main>
@@ -90,6 +90,16 @@
       document.getElementById('fs-btn').addEventListener('click', function () {
         if (document.fullscreenElement) { document.exitFullscreen(); }
         else if (frame.requestFullscreen) { frame.requestFullscreen(); }
+      });
+    })();
+
+    // удержание Select (⌂) на сенсорном геймпаде игры — выход в каталог
+    (function () {
+      window.addEventListener('message', function (e) {
+        var f = document.getElementById('game-iframe');
+        if (f && e.source === f.contentWindow && e.data && e.data.type === 'retro-arcade:exit') {
+          location.href = '/#/';
+        }
       });
     })();
   </script>

@@ -70,7 +70,7 @@
       </div>
       <div class="info-box">
         <h4>ДЕТАЛИ</h4>
-        <dl><dt>РАЗДЕЛ</dt><dd>Аркады</dd><dt>АВТОР</dt><dd>OpenCode, 2026</dd><dt>ГОД</dt><dd>2026</dd><dt>ИГРОКОВ</dt><dd>1</dd><dt>УПРАВЛЕНИЕ</dt><dd>W/S — вперёд/назад · A/D — поворот · Shift — вверх · Ctrl/C — вниз · Пробел — удар мечом · Enter/клик — старт · P/Esc — пауза · геймпад: стик/D-pad — движение, A — меч/старт, RT/RB — вверх, LT/LB — вниз, Start — старт/пауза · на телефоне: джойстик — плыть, ▲/▼ — вверх/вниз, ✦ — меч, II — пауза</dd></dl>
+        <dl><dt>РАЗДЕЛ</dt><dd>Аркады</dd><dt>АВТОР</dt><dd>OpenCode, 2026</dd><dt>ГОД</dt><dd>2026</dd><dt>ИГРОКОВ</dt><dd>1</dd><dt>УПРАВЛЕНИЕ</dt><dd>W/S — вперёд/назад · A/D — поворот · Shift — вверх · Ctrl/C — вниз · Пробел — удар мечом · Enter/клик — старт · P/Esc — пауза · геймпад: стик/D-pad — движение, A — меч/старт, RT/RB — вверх, LT/LB — вниз, Start — старт/пауза · на телефоне: единый геймпад каталога: крестовина ▲/▼ — тяга вперёд/назад, ◄/► — поворот, A — меч, B/Y — всплыть/погрузиться, II — пауза, удержание ⌂ — выход</dd></dl>
       </div>
     </div>
   </main>
@@ -90,6 +90,16 @@
       document.getElementById('fs-btn').addEventListener('click', function () {
         if (document.fullscreenElement) { document.exitFullscreen(); }
         else if (frame.requestFullscreen) { frame.requestFullscreen(); }
+      });
+    })();
+
+    // удержание Select (⌂) на сенсорном геймпаде игры — выход в каталог
+    (function () {
+      window.addEventListener('message', function (e) {
+        var f = document.getElementById('game-iframe');
+        if (f && e.source === f.contentWindow && e.data && e.data.type === 'retro-arcade:exit') {
+          location.href = '/#/';
+        }
       });
     })();
   </script>

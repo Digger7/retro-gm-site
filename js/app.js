@@ -367,6 +367,13 @@
     } catch { /* iframe недоступен — не страшно */ }
   });
 
+  // Удержание Select (⌂) на сенсорном геймпаде игры — выход в каталог.
+  // Тот же жест, что Share/Back на контроллере (js/gamepad.js).
+  window.addEventListener('message', (e) => {
+    if (e.source !== iframe.contentWindow) return;
+    if (e.data && e.data.type === 'retro-arcade:exit') location.hash = '#/';
+  });
+
   /* ---------- загрузка ---------- */
 
   async function boot() {

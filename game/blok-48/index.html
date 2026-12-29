@@ -70,7 +70,7 @@
       </div>
       <div class="info-box">
         <h4>ДЕТАЛИ</h4>
-        <dl><dt>РАЗДЕЛ</dt><dd>Аркады</dd><dt>АВТОР</dt><dd>OpenCode, 2026</dd><dt>ГОД</dt><dd>2026</dd><dt>ИГРОКОВ</dt><dd>1</dd><dt>УПРАВЛЕНИЕ</dt><dd>← → / A D или мышь · Пробел / клик — пуск мяча · P — пауза · геймпад: стик/D-pad — движение, A/B/RT — пуск, Start/Y — старт/пауза · на телефоне: ◄ ► или перетаскивание — платформа, ПУСК / касание — пуск мяча, II — пауза</dd></dl>
+        <dl><dt>РАЗДЕЛ</dt><dd>Аркады</dd><dt>АВТОР</dt><dd>OpenCode, 2026</dd><dt>ГОД</dt><dd>2026</dd><dt>ИГРОКОВ</dt><dd>1</dd><dt>УПРАВЛЕНИЕ</dt><dd>← → / A D или мышь · Пробел / клик — пуск мяча · P — пауза · геймпад: стик/D-pad — движение, A/B/RT — пуск, Start/Y — старт/пауза · на телефоне: единый геймпад каталога: ◄ ► платформа, A — пуск мяча, II — пауза, удержание ⌂ — выход (перетаскивание пальцем тоже работает)</dd></dl>
       </div>
     </div>
   </main>
@@ -90,6 +90,16 @@
       document.getElementById('fs-btn').addEventListener('click', function () {
         if (document.fullscreenElement) { document.exitFullscreen(); }
         else if (frame.requestFullscreen) { frame.requestFullscreen(); }
+      });
+    })();
+
+    // удержание Select (⌂) на сенсорном геймпаде игры — выход в каталог
+    (function () {
+      window.addEventListener('message', function (e) {
+        var f = document.getElementById('game-iframe');
+        if (f && e.source === f.contentWindow && e.data && e.data.type === 'retro-arcade:exit') {
+          location.href = '/#/';
+        }
       });
     })();
   </script>
