@@ -30,8 +30,30 @@
   .tc-pad.p1{left:14px}
   .tc-pad.p2{right:14px}
   .tc.solo .tc-pad.p2{display:none}
+  /* «вниз» — вторая линия, чтобы пульт влезал на узком телефоне даже в кооперативе */
+  .tc button[data-k$="Down"]{position:absolute;bottom:82px;left:6px;width:48px;height:48px;
+    font-size:18px;opacity:.6}
+  .tc button[data-k$="Down"].on{opacity:1}
+  .tc-pad.p2 button[data-k$="Down"]{left:auto;right:6px}
   .tc button[data-tc="pause"]{position:absolute;top:10px;right:10px;width:42px;height:42px;
     border-radius:10px;font-size:13px;letter-spacing:-1px;opacity:.7}
+  /* узкий телефон: два пульта должны помещаться рядом, не наползая друг
+     на друга (иначе в кооперативе правый перекрывает клавиши левого) */
+  @media (max-width: 560px){
+    .tc button{width:38px;height:38px;border-radius:11px;font-size:17px}
+    .tc button[data-k="Space"],.tc button[data-k="Enter"]{width:44px;height:44px;font-size:21px}
+    .tc-pad{gap:4px;bottom:12px}
+    .tc-pad.p1{left:6px}
+    .tc-pad.p2{right:6px}
+    .tc button[data-k$="Down"]{width:34px;height:34px;bottom:52px;left:2px;font-size:14px}
+    .tc-pad.p2 button[data-k$="Down"]{left:auto;right:2px}
+    .tc button[data-tc="pause"]{width:36px;height:36px;top:8px;right:8px;font-size:12px}
+  }
+  @media (max-width: 340px){
+    .tc button{width:30px;height:30px;font-size:14px}
+    .tc button[data-k="Space"],.tc button[data-k="Enter"]{width:36px;height:36px;font-size:18px}
+    .tc button[data-k$="Down"]{width:28px;height:28px;bottom:44px}
+  }
 </style>
 </head>
 <body>
@@ -42,11 +64,13 @@
 <div class="tc" id="tc" aria-label="Сенсорное управление">
   <div class="tc-pad p1" aria-label="Игрок 1">
     <button type="button" data-k="KeyA" aria-label="Игрок 1 влево">◄</button>
+    <button type="button" data-k="KeyS" aria-label="Игрок 1 вниз (соскользнуть с платформы)">▼</button>
     <button type="button" data-k="KeyD" aria-label="Игрок 1 вправо">►</button>
     <button type="button" data-k="Space" aria-label="Игрок 1 прыжок">▲</button>
   </div>
   <div class="tc-pad p2" aria-label="Игрок 2">
     <button type="button" data-k="ArrowLeft" aria-label="Игрок 2 влево">◄</button>
+    <button type="button" data-k="ArrowDown" aria-label="Игрок 2 вниз (соскользнуть с платформы)">▼</button>
     <button type="button" data-k="ArrowRight" aria-label="Игрок 2 вправо">►</button>
     <button type="button" data-k="Enter" aria-label="Игрок 2 прыжок">▲</button>
   </div>

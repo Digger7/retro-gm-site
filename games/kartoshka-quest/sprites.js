@@ -117,10 +117,11 @@ function tileHash(ctx, c, r, x, y) {
   px(ctx, x + 2, y + 6 + Math.floor(v * 4) * 2, 6, 2, P.weedL);
   if (v > 0.7) px(ctx, x + 12, y + 10, 2, 2, P.weedM);
 }
-function tileSolid(ctx, c, r, x, y) {
+function tileSolid(ctx, c, r, x, y, covered) {
   tileHash(ctx, c, r, x, y);
-  /* трава на верхнем ребре, если сверху пусто */
-  if (r > 0) {
+  /* трава только по верхнему ребру: на кирпиче, вдавленном в толщу
+     сорняков, она не нужна (и рисовалась бы поверх соседнего кирпича) */
+  if (r > 0 && !covered) {
     px(ctx, x, y, 16, 2, P.weedL);
     for (let i = 0; i < 4; i++) {
       const v = h2(c * 4 + i, r);
@@ -149,7 +150,7 @@ function tiles(ctx, grid, camX) {
       const ch = grid[r][c];
       if (ch === '.') continue;
       const x = c * 16, y = 16 + r * 16;
-      if (ch === '#') tileSolid(ctx, c, r, x, y);
+      if (ch === '#') tileSolid(ctx, c, r, x, y, r > 0 && grid[r - 1][c] === '#');
       else if (ch === '=') tileOneWay(ctx, c, r, x, y);
     }
   }
@@ -158,8 +159,8 @@ function tiles(ctx, grid, camX) {
 /* ── герой: новогодняя картошка 40×48 ─────────────────────────
    p: {x, y, vx, vy, onGround, face, anim, variant(1|2), hurtT} */
 function hero(ctx, p) {
-  const x = Math.round(p.x), y = Math.round(p.y);
-  const flip = p.face < 0;
+  const x = Math.round(p.x), y = Math.round(p.y) - 4;   // колпак лепится НАД
+  const flip = p.face < 0;                              // боксом, ботинки — в пол
   ctx.save();
   if (flip) { ctx.translate(x + 40, y); ctx.scale(-1, 1); }
   else ctx.translate(x, y);

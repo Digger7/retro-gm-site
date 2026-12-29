@@ -3,8 +3,8 @@
     Каждый босс — своё поведение: прыгун, ходок, таранщик,
     летун-таранщик, пикирующий мотылёк, быстрый муравей,
     светящийся светляк и комар-королева с проколом.
-    api (из game.js): { players, solidAt(px,py), arena:{x0,x1},
-                       spawnShot(x,y,vx,vy,kind), sfx(n), burst(...), t }
+    api (из game.js): { players, bossX, arena:{x0,x1},
+                        spawnShot(x,y,vx,vy,kind), sfx(n), burst(...), t }
     ═══════════════════════════════════════════════════════════════ */
 (function () {
 'use strict';
@@ -43,7 +43,7 @@ function groundPhysics(b, dt, api) {
 function nearestPlayer(api) {
   let best = null, bd = 1e9;
   for (const p of api.players) {
-    if (!p.alive) continue;
+    if (p.dead) continue;                       // у героя поле `dead`, не `alive`
     const d = Math.abs(p.x - api.bossX);
     if (d < bd) { bd = d; best = p; }
   }
@@ -68,7 +68,7 @@ function update(b, dt, api) {
           b.vx = dir * 170;
           b.vy = -400;
           b.hops++;
-          api.sfx('throw');
+          api.sfx('bigjump');
           b.pt = b.hops % 3 === 0 ? 1.4 : 0.7;   // после серии — передышка
         } else b.pt = 0.1;
       }
@@ -86,7 +86,7 @@ function update(b, dt, api) {
         if (b.pt <= 0) {
           const dir = tgt ? Math.sign(tgt.x - b.x) || b.face : b.face;
           api.spawnShot(b.x + 24 + dir * 20, b.y + 10, dir * 150, -120, 'seed');
-          api.sfx('throw');
+          api.sfx('shoot');
           b.phase = 'walk'; b.pt = 1.6;
           b.dir = Math.random() < 0.5 ? b.dir : -b.dir;
         }
@@ -98,7 +98,7 @@ function update(b, dt, api) {
       groundPhysics(b, dt, api);
       if (b.phase === 'idle') {
         b.vx = 0;
-        if (b.pt <= 0) { b.phase = 'charge'; b.pt = 1.6; b.vx = b.face * 230; api.sfx('throw'); }
+        if (b.pt <= 0) { b.phase = 'charge'; b.pt = 1.6; b.vx = b.face * 230; api.sfx('dash'); }
       } else {
         b.vx = Math.sign(b.vx) * 230 || b.face * 230;
         if (b.pt <= 0) { b.phase = 'idle'; b.pt = 1.1; }
@@ -111,7 +111,7 @@ function update(b, dt, api) {
       if (b.phase === 'hover') {
         b.y += (hoverY - b.y) * 3 * dt;
         b.x += Math.sin(b.anim * 1.7) * 40 * dt;
-        if (b.pt <= 0) { b.phase = 'dash'; b.pt = 0.8; b.vx = b.face * 280; api.sfx('throw'); }
+        if (b.pt <= 0) { b.phase = 'dash'; b.pt = 0.8; b.vx = b.face * 280; api.sfx('dash'); }
       } else {
         b.x += b.vx * dt;
         b.y += Math.sin(b.anim * 9) * 30 * dt;
@@ -131,7 +131,7 @@ function update(b, dt, api) {
         if (b.pt <= 0) { b.phase = 'dive'; b.pt = 1.1;
           if (tgt) { const dx = tgt.x - b.x, dy = tgt.y - b.y;
             const d = Math.hypot(dx, dy) || 1; b.vx = dx / d * 220; b.vy = dy / d * 220; }
-          api.sfx('throw');
+          api.sfx('dash');
         }
       } else {
         b.x += b.vx * dt; b.y += b.vy * dt;
@@ -146,11 +146,11 @@ function update(b, dt, api) {
       groundPhysics(b, dt, api);
       b.vx = b.face * 140;
       if (b.pt <= 0) {
-        if (Math.random() < 0.5 && b.onGround) { b.vy = -330; b.vx = b.face * 160; api.sfx('throw'); }
+        if (Math.random() < 0.5 && b.onGround) { b.vy = -330; b.vx = b.face * 160; api.sfx('bigjump'); }
         else {
           const dir = tgt ? Math.sign(tgt.x - b.x) || b.face : b.face;
           api.spawnShot(b.x + 24 + dir * 22, b.y + 6, dir * 130, -220, 'leaf');
-          api.sfx('throw');
+          api.sfx('shoot');
         }
         b.pt = 0.9;
       }
@@ -166,7 +166,7 @@ function update(b, dt, api) {
       else if (b.phase === 'flash' && b.pt <= 0) {
         const dir = tgt ? Math.sign(tgt.x + tgt.w / 2 - (b.x + 24)) || b.face : b.face;
         api.spawnShot(b.x + 24 + dir * 24, b.y + 28, dir * 320, 0, 'beam');
-        api.sfx('throw');
+        api.sfx('shoot');
         b.phase = 'idle'; b.pt = 1.2;
       }
       b.y = Math.max(PY + 8, Math.min(FLOOR_Y - b.h - 20, b.y));
@@ -182,7 +182,7 @@ function update(b, dt, api) {
         if (b.pt <= 0) { b.phase = 'swoop'; b.pt = 1.0;
           if (tgt) { const dx = tgt.x - b.x, dy = tgt.y - b.y;
             const d = Math.hypot(dx, dy) || 1; b.vx = dx / d * 260; b.vy = dy / d * 260; }
-          api.sfx('throw');
+          api.sfx('dash');
         }
       } else {
         b.x += b.vx * dt; b.y += b.vy * dt;
@@ -193,6 +193,7 @@ function update(b, dt, api) {
         const dx = tgt.x + tgt.w / 2 - (b.x + 40), dy = tgt.y + 10 - (b.y + 18);
         const d = Math.hypot(dx, dy) || 1;
         api.spawnShot(b.x + 44, b.y + 18, dx / d * 240, dy / d * 240, 'sting');
+        api.sfx('shoot');
       }
       b.y = Math.max(PY + 8, Math.min(FLOOR_Y - b.h - 4, b.y));
       b.x = Math.max(api.arena.x0 + 4, Math.min(api.arena.x1 - 4 - b.w, b.x));

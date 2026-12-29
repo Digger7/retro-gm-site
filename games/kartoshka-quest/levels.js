@@ -30,6 +30,7 @@ const ARENA_W = 16;                 // ширина арены босса в т�
 const MAX_GAP = 3;                  // максимальная ширина ямы (тайлы)
 
 /* ── ГСЧ с сидом (mulberry32) ────────────────────────────────── */
+const clampInt = (v, a, b) => (v < a ? a : (v > b ? b : v));
 function mulberry32(seed) {
   let a = seed >>> 0;
   return function () {
@@ -40,16 +41,18 @@ function mulberry32(seed) {
   };
 }
 
-/* ── боссы: 8 разных насекомых ───────────────────────────────── */
+/* ── боссы: 8 разных насекомых ─────────────────────────────────
+   hp — сколько топтанов (STOMP_DMG=2) нужно; рост плавный, иначе
+   восьмой босс требовал бы десятка точных прыжков на 3 жизнях. */
 const BOSSES = [
   { name: 'КУЗНЕЧИК',        taunt: 'ХРУСТЬ-ХРУСТЬ! ПРЫГАЙ, КАРТОШКА!', hp: 8,  kind: 'hopper' },
   { name: 'БОЖЬЯ КОРОВКА',   taunt: 'КРАСНЫЙ — ЗНАЧИТ Съедом!',          hp: 9,  kind: 'ladybug' },
-  { name: 'ЖУК-НОСОРОГ',     taunt: 'МОЙ РОГ ЛОМАЕТ СОРНЯКИ!',           hp: 11, kind: 'beetle' },
-  { name: 'СТРЕКОЗА',        taunt: 'БЫСТРЕЕ ВЕТРА, СЛАЩЕ КАРТОШКИ!',    hp: 12, kind: 'dragonfly' },
-  { name: 'МОТЫЛЁК',         taunt: 'ТЬМА СКРОЕТ... И ТЕБЯ тоже!',       hp: 14, kind: 'moth' },
-  { name: 'МУРАВЕЙ-ЛИСТОРЕЗ', taunt: 'РАБОТА НЕ ВОЛК! РЕВАНШ!',          hp: 15, kind: 'ant' },
-  { name: 'СВЕТЛЯК',         taunt: 'МИГ — И ТЫ ОСЛЕПНЕШЬ!',             hp: 17, kind: 'firefly' },
-  { name: 'КОМАР-КОРОЛЕВА',  taunt: 'Ж-Ж-Ж! МОЙ НОВОГОДНИЙ ПИР!',        hp: 20, kind: 'mosquito' },
+  { name: 'ЖУК-НОСОРОГ',     taunt: 'МОЙ РОГ ЛОМАЕТ СОРНЯКИ!',           hp: 10, kind: 'beetle' },
+  { name: 'СТРЕКОЗА',        taunt: 'БЫСТРЕЕ ВЕТРА, СЛАЩЕ КАРТОШКИ!',    hp: 11, kind: 'dragonfly' },
+  { name: 'МОТЫЛЁК',         taunt: 'ТЬМА СКРОЕТ... И ТЕБЯ тоже!',       hp: 12, kind: 'moth' },
+  { name: 'МУРАВЕЙ-ЛИСТОРЕЗ', taunt: 'РАБОТА НЕ ВОЛК! РЕВАНШ!',          hp: 13, kind: 'ant' },
+  { name: 'СВЕТЛЯК',         taunt: 'МИГ — И ТЫ ОСЛЕПНЕШЬ!',             hp: 15, kind: 'firefly' },
+  { name: 'КОМАР-КОРОЛЕВА',  taunt: 'Ж-Ж-Ж! МОЙ НОВОГОДНИЙ ПИР!',        hp: 16, kind: 'mosquito' },
 ];
 
 /* ── уровни: ширина, сид, плотность помидоров ────────────────── */
@@ -99,13 +102,51 @@ function genLevel(li) {
       c += w + ri(4, 7);
     } else c += ri(2, 4);
   }
+  const gapOf = (col) => gaps.find(g => col >= g.c0 && col <= g.c1);
   const inGap = (col) => gaps.some(g => col >= g.c0 && col <= g.c1);
+
+  /* ── чекпойнты: середина и (с 4-го уровня) 3/4 пути ──
+     Точки выбираются ДО столбов и платформ: расчистка места под флаг после
+     генерации сносила бы уже учтённую платформу (валидатор считал бы её
+     стоящей) или засыпала яму, делая уровень легче. */
+  const cpWanted = [Math.floor(A0 / 2)];
+  if (li >= 3) cpWanted.push(Math.floor(A0 * 0.75));
+  const cpCols = [];
+  for (const ideal of cpWanted) {
+    let col = -1;
+    for (let d = 0; d <= 6 && col < 0; d++) {
+      for (const cand of [ideal - d, ideal + d]) {
+        if (cand < 7 || cand > A0 - 5) continue;
+        if (cpCols.some(x => Math.abs(x - cand) < 5)) continue;
+        if (gapOf(cand - 1) || gapOf(cand) || gapOf(cand + 1)) continue;  // яму не засыпаем
+        col = cand; break;
+      }
+    }
+    if (col < 0) col = clampInt(ideal, 7, A0 - 5);      // местность плотная — как есть
+    cpCols.push(col);
+    for (let k = col - 1; k <= col + 1; k++) {
+      grid[MH - 1][k] = '#';
+      for (let r = MH - 4; r <= MH - 2; r++) if (grid[r][k] === '#') grid[r][k] = '.';
+    }
+    spawns.checkpoints.push({ c: col, r: MH - 2 });
+  }
+  /* список ям пересобирается по сетке: он обязан совпадать с реальностью */
+  gaps.length = 0;
+  for (let cc = 1; cc < A0; cc++) {
+    if (grid[MH - 1][cc] !== '.') continue;
+    const c0 = cc;
+    while (cc < A0 && grid[MH - 1][cc] === '.') cc++;
+    gaps.push({ c0, c1: cc - 1 });
+  }
+  /* окно флага — 3 ряда воздуха; столбы и платформы низкого ряда (8)
+     в него заходить не должны */
+  const cpWindow = (col) => cpCols.some(x => Math.abs(x - col) <= 1);
 
   /* ── наземные препятствия из сорняков: башки 1..2 тайла ── */
   const pillars = [];
   c = 9;
   while (c < A0 - 3) {
-    if (!inGap(c) && rnd() < 0.3) {
+    if (!inGap(c) && !cpWindow(c) && rnd() < 0.3) {
       const h = ri(1, 2);
       for (let k = 1; k <= h; k++) grid[MH - 1 - k][c] = '#';
       pillars.push({ c, h });
@@ -145,7 +186,7 @@ function genLevel(li) {
   for (let i = 1; i < platCount; i++) {
     const prev = platforms[platforms.length - 1];
     if (!prev) break;                           // первая платформа не встала — цепочки нет
-    if (prev.c1 + 1 >= A0 - 7) break;           // у арены — цепочку закончили
+    if (prev.c1 + 1 >= A0 - 5) break;           // у арены — цепочку закончили
     /* кандидаты: ряды 3/6/8 с подъёмом ≤ 3 ряда, в случайном порядке */
     const rows = [3, 6, 8].filter(r => prev.r - r <= 3);
     for (let k = rows.length - 1; k > 0; k--) {          // Fisher–Yates
@@ -164,6 +205,7 @@ function genLevel(li) {
         let ok = true;
         for (let k2 = 0; k2 < len; k2++) {
           if (inGap(pc2 + k2) && nr === 8) ok = false;   // ряд 8 — не над ямой
+          if (nr >= MH - 4 && cpWindow(pc2 + k2)) ok = false;   // и не под флагом
           if (grid[nr][pc2 + k2] !== '.') ok = false;
         }
         for (const p of platforms) {
@@ -205,13 +247,18 @@ function genLevel(li) {
   /* колонки спавна игроков (см. ниже): 2 и 3 */
   const farFromSpawn = (col) =>
     Math.abs(2 - col) >= 6 && Math.abs(3 - col) >= 6;
-  let placed = 0, guard = 0;
-  while (placed < lv.tomatoes && guard++ < 200) {
-    const col = ri(8, A0 - 2);
-    if (inGap(col) || grid[MH - 2][col] !== '.' || !farFromSpawn(col)) continue;
-    if (spawns.tomatoes.some(t => Math.abs(t.c - col) < 3)) continue;
-    spawns.tomatoes.push({ c: col, r: MH - 2 });
-    placed++;
+  let placed = 0;
+  /* плотность набираем в два прохода: сначала с зазором в 3 колонки,
+     если мест не хватило — с зазором в 2 (радиус патруля ужимается ниже) */
+  for (const minSpace of [3, 2]) {
+    let guard = 0;
+    while (placed < lv.tomatoes && guard++ < 200) {
+      const col = ri(8, A0 - 2);
+      if (inGap(col) || grid[MH - 2][col] !== '.' || !farFromSpawn(col)) continue;
+      if (spawns.tomatoes.some(t => Math.abs(t.c - col) < minSpace)) continue;
+      spawns.tomatoes.push({ c: col, r: MH - 2 });
+      placed++;
+    }
   }
   /* пара помидоров на высоких платформах с поздних уровней */
   if (li >= 3) {
@@ -221,20 +268,16 @@ function genLevel(li) {
       if (rnd() < 0.6 && farFromSpawn(col)) spawns.tomatoes.push({ c: col, r: p.r - 1 });
     }
   }
-
-  /* ── чекпойнты: середина и (с 4-го уровня) 3/4 пути ── */
-  const cpCols = [Math.floor(A0 / 2)];
-  if (li >= 3) cpCols.push(Math.floor(A0 * 0.75));
-  for (const col of cpCols) {
-    /* гарантия сплошного пола и 3 рядов воздуха над чекпойнтом:
-       сносим и сорняковые кирпичи, и платформы-сорняки */
-    for (let k = col - 1; k <= col + 1; k++) {
-      grid[MH - 1][k] = '#';
-      for (let r = MH - 4; r <= MH - 2; r++) {
-        if (grid[r][k] === '#' || grid[r][k] === '=') grid[r][k] = '.';
-      }
+  /* радиус патруля: сосед на той же высоте не должен ходить сквозь него */
+  for (let i = 0; i < spawns.tomatoes.length; i++) {
+    const a = spawns.tomatoes[i];
+    let near = 99;
+    for (let j = 0; j < spawns.tomatoes.length; j++) {
+      if (j === i) continue;
+      const b = spawns.tomatoes[j];
+      if (Math.abs(b.r - a.r) <= 1) near = Math.min(near, Math.abs(b.c - a.c));
     }
-    spawns.checkpoints.push({ c: col, r: MH - 2 });
+    a.range = near >= 4 ? 48 : Math.max(16, Math.round((near * 16 - 24) / 2));
   }
 
   /* ── ёлочный шар (+1 жизнь): на самой высокой платформе ── */
@@ -365,7 +408,7 @@ function validateLevel(li) {
   }
   if (!spawns.boss || !spawns.exit) errors.push(`${tag}: нет босса или выхода`);
   else {
-    if (spawns.boss.c < A0 || spawns.exit.c < A0) errors.push(`${tag}: босс/вне арены`);
+    if (spawns.boss.c < A0 || spawns.exit.c < A0) errors.push(`${tag}: босс/выход вне арены`);
   }
   for (const cp of spawns.checkpoints) {
     if (!isSolid(grid, cp.c, MH - 1)) { errors.push(`${tag}: чекпойнт на яме (кол. ${cp.c})`); continue; }

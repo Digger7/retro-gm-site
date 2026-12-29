@@ -38,8 +38,8 @@ const game = {
   pickups: [], flags: [], particles: [],
   boss: null, bossIntro: 0, doorOpen: false, doorT: 0,
   camX: 0, shake: 0, t: 0,
-  checkpoint: { x: 32, y: FLOOR_Y - HERO_H },
-  msg: null, introT: 0, paused: false,
+  checkpoint: { x: 28, y: FLOOR_Y - HERO_H },
+  msg: null, introT: 0, endT: 0, paused: false,
 };
 
 function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
@@ -55,28 +55,31 @@ const IS_TOUCH = (() => {
     (navigator.maxTouchPoints || 0) > 0;
 })();
 
-/* клавиши игроков: P1 — WASD+Пробел (в соло ещё и стрелки),
-   P2 — стрелки+Enter. В соло P1 управляет и стрелками тоже. */
-const P1 = { left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], jump: ['KeyW', 'Space', 'ArrowUp'] };
-const P2 = { left: ['ArrowLeft'], right: ['ArrowRight'], jump: ['ArrowUp', 'Enter'] };
+/* клавиши: P1 — WASD+Пробел, P2 — стрелки+Enter, вниз (S / ArrowDown) —
+   соскользнуть с односторонней платформы. Стрелки в кооперативе отданы
+   ТОЛЬКО второму игроку: иначе одно нажатие двигало бы обоих сразу.
+   В соло P1 играет и стрелками тоже. */
+const K1 = { left: ['KeyA'], right: ['KeyD'], jump: ['KeyW', 'Space'], down: ['KeyS'] };
+const K1_SOLO = { left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
+                  jump: ['KeyW', 'Space', 'ArrowUp'], down: ['KeyS', 'ArrowDown'] };
+const K2 = { left: ['ArrowLeft'], right: ['ArrowRight'], jump: ['ArrowUp', 'Enter'], down: ['ArrowDown'] };
 
-let gp = { left: false, right: false, jump: false, start: false, jumpPrev: false, startPrev: false };
-const gp2 = { left: false, right: false, jump: false, start: false };
+let gp = { left: false, right: false, jump: false, down: false, start: false, jumpPrev: false, startPrev: false };
+const gp2 = { left: false, right: false, jump: false, down: false, start: false, jumpPrev: false, startPrev: false };
 
 const GP_DEAD = 0.3;
-let gpCount = 0, gpPrev = [{}, {}];
+let gpPrev = [{}, {}];
+function clearPad(g) { g.left = g.right = g.jump = g.down = g.start = false; }
 function pollGamepads() {
   if (!document.hasFocus()) {
     /* фокус на сайте (вне игры) — контроллер принадлежит сайту */
-    gp.left = gp.right = gp.jump = gp.start = false;
-    gp2.left = gp2.right = gp2.jump = gp2.start = false;
-    gpCount = 0; gpPrev = [{}, {}];
+    clearPad(gp); clearPad(gp2);
+    gpPrev = [{}, {}];
     return;
   }
   const pads = (navigator.getGamepads && navigator.getGamepads()) || [];
   const connected = [];
   for (const p of pads) if (p && p.connected) connected.push(p);
-  gpCount = connected.length;
   for (let i = 0; i < connected.length && i < 2; i++) {
     const pad = connected[i], prev = gpPrev[i], cur = {};
     for (let b = 0; b < 16; b++) cur['b' + b] = pad.buttons.length > b && pad.buttons[b].pressed;
@@ -88,30 +91,45 @@ function pollGamepads() {
     cur.right = a0 > GP_DEAD || a9 > GP_DEAD || cur.b15;
     cur.jump = cur.b0 || cur.b3 || cur.up;             // A / Y / крестовина вверх
     cur.start = cur.b9;
-    const target = i === 0 ? 0 : 1;
-    if (target === 0) {
-      gp.left = cur.left; gp.right = cur.right; gp.jump = cur.jump; gp.start = cur.start;
-    } else {
-      gp2.left = cur.left; gp2.right = cur.right; gp2.jump = cur.jump; gp2.start = cur.start;
-    }
+    const g = i === 0 ? gp : gp2;
+    g.left = cur.left; g.right = cur.right; g.jump = cur.jump;
+    g.down = cur.down; g.start = cur.start;
     gpPrev[i] = cur;
   }
-  if (connected.length === 0) { gp.left = gp.right = gp.jump = gp.start = false; }
-  if (connected.length < 2) { gp2.left = gp2.right = gp2.jump = gp2.start = false; }
+  if (connected.length === 0) clearPad(gp);
+  if (connected.length < 2) clearPad(gp2);
 }
 
 function padInput(i) {
   /* клавиатура/сенсор + геймпад для игрока i */
-  const m = i === 0 ? P1 : P2;
-  let left = m.left.some(c => keys[c] || touchKeys[c]);
-  let right = m.right.some(c => keys[c] || touchKeys[c]);
-  let jump = m.jump.some(c => keys[c] || touchKeys[c]);
+  const m = i === 0 ? (game.mode === 0 ? K1_SOLO : K1) : K2;
+  const held = (list) => list.some(c => keys[c] || touchKeys[c]);
   const g = i === 0 ? gp : gp2;
-  left = left || g.left; right = right || g.right; jump = jump || g.jump;
-  return { left, right, jump };
+  return {
+    left: held(m.left) || g.left,
+    right: held(m.right) || g.right,
+    jump: held(m.jump) || g.jump,
+    down: held(m.down) || g.down,
+  };
+}
+
+/* любое нажатие (для меню/подтверждений) — с учётом обоих игроков */
+function anyInput() {
+  const a = padInput(0), b = padInput(1);
+  return {
+    left: a.left || b.left,
+    right: a.right || b.right,
+    jump: a.jump || b.jump || keys.Space || keys.Enter,
+    start: gp.start || gp2.start,
+  };
 }
 
 /* клавиатура */
+function releaseKeys() {
+  for (const k in keys) keys[k] = false;
+  for (const k in touchKeys) touchKeys[k] = false;
+  clearPad(gp); clearPad(gp2);
+}
 addEventListener('keydown', e => {
   if (e.repeat) return;
   keys[e.code] = true;
@@ -119,6 +137,14 @@ addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
+/* сворачивание вкладки / потеря фокуса: иначе зажатая клавиша «залипает»
+   и картошка убегает в стену, пока пользователь в другом окне */
+addEventListener('blur', releaseKeys);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  releaseKeys();
+  if (game.state === 'play' && !game.paused) togglePause();   // вернулись — игра ждёт
+});
 cv.addEventListener('pointerdown', () => { unlockAudio(); menuConfirm(); });
 
 /* сенсорные кнопки */
@@ -155,7 +181,8 @@ function unlockAudio() {
 function togglePause() {
   if (game.state !== 'play') return;
   game.paused = !game.paused;
-  SND.sfx('pause');
+  SND.sfx('pause');                 // до suspend — иначе не успеет
+  SND.setMuted(game.paused);
 }
 
 /* ── создание игроков и уровня ───────────────────────────────── */
@@ -163,7 +190,7 @@ function makePlayer(variant) {
   return {
     x: 0, y: 0, w: HERO_W, h: HERO_H, vx: 0, vy: 0,
     onGround: false, face: 1, anim: 0, variant,
-    jbuf: 0, coyote: 0, hurtT: 0, dead: false, respawnT: 0,
+    jbuf: 0, coyote: 0, hurtT: 0, dead: false, respawnT: 0, dropT: 0,
     inDoorT: 0, jumpPrev: false,
   };
 }
@@ -176,12 +203,13 @@ function loadLevel(li) {
   game.tomatoes = []; game.worms = []; game.shots = [];
   game.pickups = []; game.flags = []; game.particles = [];
   game.boss = null; game.bossIntro = 0;
+  game.paused = false;
   const sp = game.lv.spawns;
   for (const t of sp.tomatoes) {
     game.tomatoes.push({
       x: t.c * TILE + 2, y: PY + t.r * TILE + (TILE - 24), w: 24, h: 22,
       vx: 0, vy: 0, face: -1, anim: 0, throwT: 0, cool: 1 + Math.random() * 2,
-      onGround: false, dead: false, homeX: t.c * TILE,
+      onGround: false, dead: false, homeX: t.c * TILE, range: t.range || 48,
     });
   }
   for (const s of sp.snowflakes) {
@@ -194,7 +222,7 @@ function loadLevel(li) {
     game.flags.push({ x: f.c * TILE + 3, y: FLOOR_Y - 36, on: false });
   }
   game.door = { x: sp.exit.c * TILE, y: FLOOR_Y - 36 };
-  game.checkpoint = { x: sp.players[0].c * TILE, y: FLOOR_Y - HERO_H };
+  game.checkpoint = { x: sp.players[0].c * TILE - 4, y: FLOOR_Y - HERO_H };
   placePlayers();
 }
 
@@ -241,8 +269,9 @@ function oneWayTile(c, r) {
 }
 
 /* Движение с тайловыми столкновениями. Мир: y смещён на PY.
-   односторонние платформы '=' цепляются только при падении. */
-function moveBody(e, dt) {
+   односторонние платформы '=' цепляются только при падении;
+   skipOneWay — короткие мгновения «соскальчивания» вниз+прыжок. */
+function moveBody(e, dt, skipOneWay) {
   const rowOf = y => Math.floor((y - PY) / TILE);
   /* горизонталь */
   e.x += e.vx * dt;
@@ -268,7 +297,7 @@ function moveBody(e, dt) {
     const c0 = Math.floor(e.x / TILE), c1 = Math.floor((e.x + e.w - 1) / TILE);
     for (let c = c0; c <= c1; c++) {
       if (solidTile(c, r)) { e.y = PY + r * TILE - e.h; e.vy = 0; e.onGround = true; break; }
-      if (oneWayTile(c, r) && prevBottom <= PY + r * TILE + 4) {
+      if (!skipOneWay && oneWayTile(c, r) && prevBottom <= PY + r * TILE + 4) {
         e.y = PY + r * TILE - e.h; e.vy = 0; e.onGround = true; break;
       }
     }
@@ -315,13 +344,16 @@ function hurtPlayer(p, fromX) {
   if (game.lives <= 0) {
     p.dead = true;
     game.state = 'over';
+    game.endT = game.t + 0.8;          // пауза перед подтверждением, чтобы
+    endConfirmPrev = true;             // случайное зажатие не вернуло в меню
     setTrack('over');
     return;
   }
   p.dead = true;
   p.respawnT = 1.0;
-  p.vx = (p.x + p.w / 2 < fromX ? -1 : 1) * 80;
-  p.vy = -200;
+  p.dropT = 0;
+  p.vx = (p.x + p.w / 2 < fromX ? -1 : 1) * 90;
+  p.vy = -280;
   msg('МИНУС ЖИЗНЬ!', 1.5);
 }
 
@@ -331,10 +363,16 @@ function updatePlayers(dt) {
     if (p.dead) {
       if (game.state === 'play' && game.lives > 0) {
         p.respawnT -= dt;
+        /* «выбило» — герой летит по дуге без коллизий, потом появляется
+           на чекпойнте (тайловые столкновения для мёртвого не нужны) */
+        p.vy += GRAV * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.x = clamp(p.x, 0, game.lv.width * TILE - p.w);
         if (p.respawnT <= 0) {
-          p.x = game.checkpoint.x + (p.variant === 2 ? 44 : 0);
+          p.x = game.checkpoint.x + (p.variant === 2 ? TILE : 0);
           p.y = game.checkpoint.y;
-          p.vx = 0; p.vy = 0; p.dead = false; p.hurtT = INVULN_T;
+          p.vx = 0; p.vy = 0; p.dead = false; p.hurtT = INVULN_T; p.dropT = 0;
         }
       }
       continue;
@@ -353,7 +391,10 @@ function updatePlayers(dt) {
     if (jumpEdge) p.jbuf = JBUF;
     if (p.jbuf > 0) p.jbuf -= dt;
     if (p.onGround) p.coyote = COYOTE; else if (p.coyote > 0) p.coyote -= dt;
-    if (p.jbuf > 0 && p.coyote > 0) {
+    /* вниз + прыжок — соскользнуть с односторонней платформы */
+    if (p.dropT > 0) p.dropT -= dt;
+    if (jumpEdge && inp.down && p.onGround && p.dropT <= 0) { p.dropT = 0.22; p.y += 2; p.vy = 40; }
+    if (p.jbuf > 0 && p.coyote > 0 && p.dropT <= 0) {
       p.vy = -JUMP_V; p.jbuf = 0; p.coyote = 0;
       SND.sfx('jump');
       burst(p.x + p.w / 2, p.y + p.h, 4, [SPR.P.lvio, SPR.P.pvio], 60);
@@ -361,7 +402,7 @@ function updatePlayers(dt) {
     if (!inp.jump && p.vy < -JUMP_CUT) p.vy = -JUMP_CUT;
     p.vy += GRAV * dt;
     if (p.vy > MAX_FALL) p.vy = MAX_FALL;
-    moveBody(p, dt);
+    moveBody(p, dt, p.dropT > 0);
     /* падение в провал */
     if (p.y > H + 24) { hurtPlayer(p, p.x); }
   }
@@ -404,7 +445,7 @@ function updateTomatoes(dt) {
       if (t.vx === 0) t.face = -1;
       t.vx = t.face * 38;
       const off = Math.abs(t.x - t.homeX);
-      if (off > 48 || !groundAhead(t, t.face > 0 ? 1 : -1)) t.face = -t.face;
+      if (off > t.range || !groundAhead(t, t.face > 0 ? 1 : -1)) t.face = -t.face;
     }
     t.vy += GRAV * dt;
     if (t.vy > MAX_FALL) t.vy = MAX_FALL;
@@ -479,6 +520,7 @@ function updateBoss(dt) {
       if (p.vy > 60 && p.y + p.h - 16 <= b.y) {
         b.hp -= STOMP_DMG;
         b.hitT = 0.35;
+        b.pt = Math.max(b.pt, 0.5);       // оглушение: следующая атака позже
         p.vy = -340;
         game.shake = 0.25;
         SND.sfx('bosshit');
@@ -489,7 +531,11 @@ function updateBoss(dt) {
       }
     }
   }
-  /* снаряды босса */
+}
+
+/* Снаряды досчитываются отдельно от босса: иначе после его смерти
+   последние семечки/лучи намертво зависали в воздухе. */
+function updateShots(dt) {
   for (let i = game.shots.length - 1; i >= 0; i--) {
     const s = game.shots[i];
     if (s.kind === 'seed' || s.kind === 'leaf') s.vy += 800 * dt;
@@ -521,6 +567,8 @@ function shotColors(kind) {
 function killBoss() {
   const b = game.boss;
   b.alive = false;
+  for (const s of game.shots) burst(s.x + 4, s.y + 4, 4, shotColors(s.kind), 60);
+  game.shots.length = 0;                 // снаряды больше не летят и не висят
   game.score += 800;
   game.doorOpen = true;
   game.shake = 0.5;
@@ -566,12 +614,11 @@ function updatePickups(dt) {
       }
     }
   }
-  /* дверь: все живые игроки должны войти */
+  /* дверь: в неё должны встать ОБА игрока (мёртвый, ждущий респавна — тоже) */
   if (game.doorOpen) {
-    const alive = game.players.filter(p => !p.dead);
-    let all = alive.length > 0;
-    for (const p of alive) {
-      if (rectHit(p, { x: game.door.x, y: game.door.y, w: 16, h: 36 })) p.inDoorT += dt;
+    let all = game.players.length > 0;
+    for (const p of game.players) {
+      if (!p.dead && rectHit(p, { x: game.door.x, y: game.door.y, w: 16, h: 36 })) p.inDoorT += dt;
       else p.inDoorT = 0;
       if (p.inDoorT < 0.5) all = false;
     }
@@ -580,6 +627,9 @@ function updatePickups(dt) {
       SND.sfx('door');
       if (game.level >= KQ.LEVELS.length - 1) {
         game.state = 'win';
+        game.particles.length = 0;       // частицы мира на финале рисовались бы не там
+        game.endT = game.t + 0.8;
+        endConfirmPrev = true;
         setTrack('win');
       } else {
         loadLevel(game.level + 1);
@@ -599,7 +649,8 @@ function updateCamera(dt) {
     target = game.lv.arenaStart * TILE;             // арена = ровно экран
   } else {
     const alive = game.players.filter(p => !p.dead);
-    const cxp = alive.length ? alive.reduce((s, p) => s + p.x, 0) / alive.length : game.players[0].x;
+    /* все легли — держим кадр на чекпойнте, откуда они вернутся */
+    const cxp = alive.length ? alive.reduce((s, p) => s + p.x, 0) / alive.length : game.checkpoint.x;
     target = cxp - 128 + 20;
   }
   target = clamp(target, 0, Math.max(0, Wpx - W));
@@ -620,6 +671,7 @@ function checkBossTrigger() {
       game.boss = BOSSAI.make(game.level, game.lv.spawns.boss);
       game.bossIntro = 2.6;
       setTrack('boss');
+      SND.sfx('roar');
       msg(game.boss.name + ': «' + game.boss.taunt + '»', 2.6);
       break;
     }
@@ -633,6 +685,7 @@ function updateWorld(dt) {
   updatePlayers(dt);
   updateTomatoes(dt);
   updateBoss(dt);
+  updateShots(dt);
   updatePickups(dt);
   checkBossTrigger();
   updateCamera(dt);
@@ -680,6 +733,26 @@ function drawHUD() {
 }
 
 /* ── рендер мира ─────────────────────────────────────────────── */
+/* тень под объектом — по ней легче мерить приземление при топтании */
+function groundBelow(e) {
+  const c0 = Math.floor(e.x / TILE), c1 = Math.floor((e.x + e.w - 1) / TILE);
+  const r0 = clamp(Math.floor((e.y + e.h - PY) / TILE), 0, MH - 1);
+  for (let r = r0; r < MH; r++) {
+    for (let c = c0; c <= c1; c++) if (solidTile(c, r) || oneWayTile(c, r)) return PY + r * TILE;
+  }
+  return -1;
+}
+function drawShadow(e) {
+  const gy = groundBelow(e);
+  if (gy < 0) return;
+  const gap = gy - (e.y + e.h);
+  if (gap > 88) return;
+  const k = 1 - gap / 88;
+  const w = Math.max(6, Math.round(e.w * (0.45 + 0.45 * k)));
+  cx.fillStyle = 'rgba(8,1,20,' + (0.2 + 0.35 * k).toFixed(2) + ')';
+  cx.fillRect(Math.round(e.x + e.w / 2 - w / 2), Math.round(gy) - 2, w, 3);
+}
+
 function drawWorld() {
   const shx = game.shake > 0 ? (Math.random() - 0.5) * 6 : 0;
   const shy = game.shake > 0 ? (Math.random() - 0.5) * 4 : 0;
@@ -693,14 +766,23 @@ function drawWorld() {
     if (pk.kind === 'snow') SPR.snowflake(cx, pk, game.t);
     else SPR.ball(cx, pk, game.t);
   }
+  for (const t of game.tomatoes) drawShadow(t);
+  if (game.boss && game.boss.alive) drawShadow(game.boss);
+  for (const p of game.players) if (!p.dead) drawShadow(p);
   for (const t of game.tomatoes) SPR.tomato(cx, t);
   for (const w of game.worms) SPR.worm(cx, w);
   if (game.boss) SPR.boss(cx, game.boss);
   for (const p of game.players) {
-    if (p.dead) continue;
+    if (p.dead) {
+      /* «выбитого» героя показываем всю дугу полёта до респавна */
+      if (p.respawnT > 0 && game.lives > 0) {
+        cx.globalAlpha = 0.8; SPR.hero(cx, p); cx.globalAlpha = 1;
+      }
+      continue;
+    }
     SPR.hero(cx, p);
     if (game.mode === 1) {
-      text('P' + p.variant, p.x + 14, p.y - 9, p.variant === 1 ? SPR.P.cyan : SPR.P.mag, 7);
+      text('P' + p.variant, p.x + 14, p.y - 13, p.variant === 1 ? SPR.P.cyan : SPR.P.mag, 7);
     }
   }
   for (const s of game.shots) {
@@ -727,7 +809,7 @@ function drawWorld() {
     cx.fillStyle = 'rgba(10,1,24,0.7)';
     cx.fillRect(0, 0, W, H);
     text('ПАУЗА', W / 2, 70, SPR.P.cyan, 16, 'center');
-    text('P / ESC — продолжить', W / 2, 100, SPR.P.lvio, 8, 'center');
+    text('P / ESC / II — продолжить', W / 2, 100, SPR.P.lvio, 8, 'center');
   }
 }
 
@@ -758,7 +840,7 @@ function drawTitle() {
   }
   text('←→ выбор · ПРЫЖОК/СТАРТ — начать', W - 16, 154, SPR.P.pvio, 7, 'right');
   text('P1: WASD+Пробел · P2: стрелки+Enter', W - 16, 166, SPR.P.dmag, 7, 'right');
-  text('геймпад 1 → P1 · геймпад 2 → P2', W - 16, 178, SPR.P.lvio, 7, 'right');
+  text('геймпад 1→P1 · 2→P2 · S/↓ — вниз', W - 16, 178, SPR.P.lvio, 7, 'right');
   SPR.snow(cx, game.t);
 }
 
@@ -768,7 +850,13 @@ function menuMove(dir) {
 }
 function menuConfirm() {
   if (game.state === 'title') { startGame(game.menu); return; }
-  if (game.state === 'over' || game.state === 'win') { game.state = 'title'; game.track = ''; setTrack('title'); }
+  if (game.state === 'intro') { if (game.introT < 2.0) game.introT = 0; return; }   // прыжок — пропустить
+  if (game.state === 'over' || game.state === 'win') {
+    if (game.t < game.endT) return;                  // первые мгновения ввод игнорируем
+    game.state = 'title'; game.track = '';
+    game.particles.length = 0;
+    setTrack('title');
+  }
 }
 
 function drawIntro() {
@@ -779,6 +867,7 @@ function drawIntro() {
   text(KQ.LEVELS[game.level].name, W / 2, 76, SPR.P.yel, 14, 'center');
   text('БОСС: ' + KQ.BOSSES[game.level].name, W / 2, 100, SPR.P.mag, 9, 'center');
   text('ЖИЗНЕЙ: ' + game.lives, W / 2, 120, SPR.P.red, 8, 'center');
+  text('ПРЫЖОК — пропустить', W / 2, 140, SPR.P.pvio, 7, 'center');
 }
 
 function drawOver() {
@@ -812,47 +901,45 @@ function frame(ts) {
   lastT = ts;
   pollGamepads();
 
+  /* глобальные часы: на них держатся снег, мерцание звёзд, огни disco-луны,
+     портал в двери и покачивание снежинок — раньше в play/title они стояли */
+  if (!(game.state === 'play' && game.paused)) game.t += dt;
+
   const gpStartEdge = gp.start && !gp.startPrev;
   const gp2StartEdge = gp2.start && !gp2.startPrev;
-  const gpJumpEdge = gp.jump && !gp.jumpPrev;
-  const gp2JumpEdge = gp2.jump && !gp2.jumpPrev;
   gp.startPrev = gp.start; gp.jumpPrev = gp.jump;
+  gp2.startPrev = gp2.start; gp2.jumpPrev = gp2.jump;   // фронты второго геймпада
+
+  const in1 = anyInput();                        // любые устройства обоих игроков
+  const confirmNow = in1.jump || in1.start;
 
   if (game.state === 'title') {
-    if (keys['ArrowLeft'] || gp.left) { if (!titleMovePrev) menuMove(-1); titleMovePrev = true; }
+    /* листается и клавишами P1 (WASD / левый пульт), и стрелками P2 */
+    if (in1.left) { if (!titleMovePrev) menuMove(-1); titleMovePrev = true; }
     else titleMovePrev = false;
-    if (keys['ArrowRight'] || gp.right) { if (!titleMoveRPrev) menuMove(1); titleMoveRPrev = true; }
+    if (in1.right) { if (!titleMoveRPrev) menuMove(1); titleMoveRPrev = true; }
     else titleMoveRPrev = false;
-    if ((keys['Space'] || keys['Enter'] || gpJumpEdge || gp2JumpEdge || gpStartEdge || gp2StartEdge) && !titleConfirmPrev) {
-      titleConfirmPrev = true;
-      menuConfirm();
-    } else if (!(keys['Space'] || keys['Enter'] || gp.jump || gp2.jump || gp.start || gp2.start)) {
-      titleConfirmPrev = false;
-    }
+    if (confirmNow && !titleConfirmPrev) { titleConfirmPrev = true; menuConfirm(); }
+    else if (!confirmNow) titleConfirmPrev = false;
     drawTitle();
   } else if (game.state === 'intro') {
-    game.t += dt;
     game.introT -= dt;
     updateParticles(dt);
+    if (confirmNow && game.introT < 2.0) game.introT = 0;   // пропустить интро
     if (game.introT <= 0) game.state = 'play';
     drawIntro();
   } else if (game.state === 'play') {
-    if (gpStartEdge || gp2StartEdge || keys['KeyP'] && !pausePrev) togglePause();
-    if (keys['Escape'] && !escPrev) togglePause();
+    /* одна рамка — одна смена паузы: иначе два одновременных сигнала
+       (Старт на двух геймпадах, P+Esc) гасили бы друг друга */
+    if (gpStartEdge || gp2StartEdge || (keys['KeyP'] && !pausePrev) || (keys['Escape'] && !escPrev)) togglePause();
     pausePrev = !!keys['KeyP']; escPrev = !!keys['Escape'];
-    if (!game.paused) {
-      updateWorld(dt);
-      if (game.state !== 'play') { /* мог стать over/win */ }
-    }
+    if (!game.paused) updateWorld(dt);
     drawWorld();
   } else if (game.state === 'over' || game.state === 'win') {
     updateParticles(dt);
-    game.t += dt;
-    if ((keys['Space'] || keys['Enter'] || gpJumpEdge || gp2JumpEdge || gpStartEdge || gp2StartEdge) && !endConfirmPrev) {
-      endConfirmPrev = true;
-      menuConfirm();
-    } else if (!(keys['Space'] || keys['Enter'] || gp.jump || gp2.jump || gp.start || gp2.start)) {
-      endConfirmPrev = false;
+    if (game.t >= game.endT) {
+      if (confirmNow && !endConfirmPrev) { endConfirmPrev = true; menuConfirm(); }
+      else if (!confirmNow) endConfirmPrev = false;
     }
     if (game.state === 'over') drawOver(); else drawWin();
   }
@@ -885,7 +972,8 @@ window.__test = {
     camX: game.camX, doorOpen: game.doorOpen,
     players: game.players.map(p => ({ x: p.x, y: p.y, vx: p.vx, vy: p.vy, dead: p.dead, variant: p.variant })),
     tomatoes: game.tomatoes.length, worms: game.worms.length,
-    boss: game.boss ? { name: game.boss.name, hp: game.boss.hp, maxHp: game.boss.maxHp, alive: game.boss.alive, x: game.boss.x, y: game.boss.y } : null,
+    boss: game.boss ? { name: game.boss.name, hp: game.boss.hp, maxHp: game.boss.maxHp, alive: game.boss.alive, x: game.boss.x, y: game.boss.y, face: game.boss.face, kind: game.boss.kind } : null,
+    shots: game.shots.length,
     particles: game.particles.length,
   }),
   start: (mode) => startGame(mode || 0),

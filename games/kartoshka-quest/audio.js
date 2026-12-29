@@ -53,6 +53,7 @@ let ctx = null, master = null;
 let cur = null;                 // {def, kind:'loop'|'one'}
 let step = 0, nextT = 0;
 let timer = null;
+let muted = false;
 
 function ensure() {
   if (ctx) return true;
@@ -131,11 +132,11 @@ window.SND = {
     if (this.ready) return;
     if (!ensure()) return;
     this.ready = true;
-    if (ctx.state === 'suspended') ctx.resume();
+    if (!muted && ctx.state === 'suspended') ctx.resume();
   },
   play(name) {
     if (!ensure()) return;
-    if (ctx.state === 'suspended') ctx.resume();
+    if (!muted && ctx.state === 'suspended') ctx.resume();
     stop();
     const def = TRACKS[name] || JINGLES[name];
     if (!def) return;
@@ -146,6 +147,14 @@ window.SND = {
     timer = setInterval(schedule, 40);
   },
   stop() { stop(); },
+  /* пауза/свёрнутая вкладка: заморозить AudioContext, а не глушить тишиной.
+     suspend откладываем — иначе обрывок «пауза» не успевает сыграть. */
+  setMuted(on) {
+    if (!ctx) return;
+    muted = on;
+    if (on) setTimeout(() => { if (muted && ctx.state === 'running') ctx.suspend(); }, 150);
+    else if (ctx.state === 'suspended') ctx.resume();
+  },
   /* ── эффекты ── */
   sfx(name) {
     if (!ctx || ctx.state !== 'running') return;
@@ -155,6 +164,10 @@ window.SND = {
       case 'stomp':   noise(t, 0.08, 0.4, 400); tone(t, 220, 0.12, 'square', 0.35, 90); break;
       case 'splat':   noise(t, 0.16, 0.45, 900); tone(t, 500, 0.1, 'square', 0.25, 120); break;
       case 'throw':   tone(t, 200, 0.12, 'square', 0.22, 480); break;
+      case 'shoot':   tone(t, 560, 0.09, 'square', 0.24, 190); break;
+      case 'dash':    noise(t, 0.14, 0.28, 400); tone(t, 110, 0.16, 'sawtooth', 0.3, 320); break;
+      case 'bigjump': tone(t, 150, 0.2, 'square', 0.32, 430); break;
+      case 'roar':    tone(t, 95, 0.5, 'sawtooth', 0.34, 45); noise(t, 0.5, 0.16, 200); break;
       case 'hurt':    tone(t, 400, 0.25, 'square', 0.4, 90); noise(t, 0.1, 0.2, 600); break;
       case 'pickup':  tone(t, 660, 0.07, 'square', 0.3); tone(t + 0.07, 990, 0.1, 'square', 0.3); break;
       case 'bosshit': noise(t, 0.1, 0.5, 300); tone(t, 160, 0.18, 'square', 0.45, 60); break;
