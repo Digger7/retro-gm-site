@@ -39,7 +39,7 @@ const game = {
   boss: null, bossIntro: 0, doorOpen: false, doorT: 0,
   camX: 0, shake: 0, t: 0,
   checkpoint: { x: 28, y: FLOOR_Y - HERO_H },
-  msg: null, introT: 0, endT: 0, paused: false,
+  msg: null, introT: 0, endT: 0, paused: false, frozen: false,
 };
 
 function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
@@ -204,6 +204,7 @@ function loadLevel(li) {
   game.pickups = []; game.flags = []; game.particles = [];
   game.boss = null; game.bossIntro = 0;
   game.paused = false;
+  game.frozen = false;
   const sp = game.lv.spawns;
   for (const t of sp.tomatoes) {
     game.tomatoes.push({
@@ -904,7 +905,7 @@ function frame(ts) {
 
   /* глобальные часы: на них держатся снег, мерцание звёзд, огни disco-луны,
      портал в двери и покачивание снежинок — раньше в play/title они стояли */
-  if (!(game.state === 'play' && game.paused)) game.t += dt;
+  if (!(game.state === 'play' && game.paused) && !game.frozen) game.t += dt;
 
   const gpStartEdge = gp.start && !gp.startPrev;
   const gp2StartEdge = gp2.start && !gp2.startPrev;
@@ -934,7 +935,7 @@ function frame(ts) {
        (Старт на двух геймпадах, P+Esc) гасили бы друг друга */
     if (gpStartEdge || gp2StartEdge || (keys['KeyP'] && !pausePrev) || (keys['Escape'] && !escPrev)) togglePause();
     pausePrev = !!keys['KeyP']; escPrev = !!keys['Escape'];
-    if (!game.paused) updateWorld(dt);
+    if (!game.paused && !game.frozen) updateWorld(dt);
     drawWorld();
   } else if (game.state === 'over' || game.state === 'win') {
     updateParticles(dt);
@@ -988,6 +989,8 @@ window.__test = {
   },
   press: (code) => { keys[code] = true; },
   release: (code) => { keys[code] = false; },
+  /* заморозить мир, не включая паузу: кадр для обложки/скриншотов */
+  freeze: (on) => { game.frozen = !!on; },
   errors: [],
 };
 window.addEventListener('error', e => { window.__test.errors.push(String(e.message)); });
