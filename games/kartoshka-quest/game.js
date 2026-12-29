@@ -335,8 +335,8 @@ function updateParticles(dt) {
 }
 
 /* ── урон и респавн ──────────────────────────────────────────── */
-function hurtPlayer(p, fromX) {
-  if (p.dead || p.hurtT > 0) return;
+function hurtPlayer(p, fromX, ignoreInvuln) {
+  if (p.dead || (p.hurtT > 0 && !ignoreInvuln)) return;
   game.lives--;
   SND.sfx('hurt');
   game.shake = 0.3;
@@ -403,8 +403,9 @@ function updatePlayers(dt) {
     p.vy += GRAV * dt;
     if (p.vy > MAX_FALL) p.vy = MAX_FALL;
     moveBody(p, dt, p.dropT > 0);
-    /* падение в провал */
-    if (p.y > H + 24) { hurtPlayer(p, p.x); }
+    /* падение в провал — жизнь стоит всегда, даже на кадрах неуязвимости
+       после респавна, иначе герой вечно летает под уровнем */
+    if (p.y > H + 24) { hurtPlayer(p, p.x, true); }
   }
 }
 
