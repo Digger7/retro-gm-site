@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>СНЕЖКИ! БИТВА ЗА ПОДАРКИ</title>
+<link rel="icon" href="data:,">
+<style>
+  html,body{margin:0;height:100%;background:#04061a;overflow:hidden}
+  body{display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+  #wrap{position:relative}
+  canvas{display:block;background:#04061a;cursor:crosshair;touch-action:none;
+    image-rendering:pixelated;image-rendering:crisp-edges}
+  .scan{position:absolute;inset:0;pointer-events:none;
+    background:repeating-linear-gradient(0deg,rgba(0,0,0,.26) 0 1px,transparent 1px 3px)}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c"></canvas>
+  <div class="scan"></div>
+</div>
+<script>
+/* Единый сенсорный геймпад каталога (web/js/touchpad.js): здесь только то,
+   какая кнопка какую клавишу нажимает. Раскладка одинакова во всех играх:
+   крестовина — восемь направлений ходьбы, A на своём месте — главный огонь. */
+window.RETRO_PAD = {
+  accent: '#ffce6b',
+  p1: {
+    dpad: { n: ['ArrowUp'], s: ['ArrowDown'], w: ['ArrowLeft'], e: ['ArrowRight'] },
+    ab: {
+      a: { codes: ['Space'], label: '✦', aria: 'Снежок' },
+      b: { codes: ['KeyF'], label: '❄', aria: 'Метель' },
+    },
+  },
+  start: { codes: ['KeyP'] },
+  players: 1,
+};
+</script>
+<script src="../../js/touchpad.js"></script>
+<script src="levels.js"></script>
+<script src="audio.js"></script>
+<script src="sprites.js"></script>
+<script src="bosses.js"></script>
+<script src="draw.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
