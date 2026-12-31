@@ -9,7 +9,8 @@
 
     Управление: стрелки/WASD — восемь направлений, Пробел/ЛКМ — снежки,
     F/Shift — «Метель» (когда заряжена), P/Esc — пауза, M — звук.
-    Геймпад: стик/D-pad, A — огонь, B/X — метель, Start — пауза.
+    Геймпад: стик/D-pad — ходьба, A — огонь, B/X — метель, Start — пауза;
+    снежки сами целятся в ближнего врага, правый стик — ручной прицел.
     Телефон: единый геймпад каталога (web/js/touchpad.js).
     ═══════════════════════════════════════════════════════════════ */
 'use strict';
@@ -84,6 +85,10 @@ function pollGamepad() {
     ax: Math.abs(a0) > GP_DEAD ? a0 : 0, ay: Math.abs(a1) > GP_DEAD ? a1 : 0,
     aimx: Math.abs(a2) > GP_DEAD ? a2 : 0, aimy: Math.abs(a3) > GP_DEAD ? a3 : 0,
   };
+  /* геймпад проснулся — прицел от мыши больше не хозяин: иначе снежки
+     летели бы туда, где лежит курсор-стрелка, который стиком не покрутить */
+  if (cur.left || cur.right || cur.up || cur.down || cur.fire || cur.special ||
+      cur.ax || cur.ay || cur.aimx || cur.aimy) mouse.active = false;
   if (cur.start && !gp.prev.start) onConfirm();
   if (cur.special && !gp.prev.special) useBlizzard();
   gp = { ...cur, prev: cur };
@@ -427,6 +432,30 @@ function eshoot(x, y, vx, vy, kind) {
 }
 
 /* ── Дед Мороз ───────────────────────────────────────────────── */
+/* ── автоприцел (геймпад): ближний враг или босс, до которого долетит
+   снежок и к которому не стоит стена. Возвращает [ax, ay] или null. ── */
+const AIM_RANGE = 150;
+function autoAim(h) {
+  const sx = h.x, sy = h.y - 10;
+  let best = null, bd = AIM_RANGE * AIM_RANGE;
+  const look = (tx, ty) => {
+    const dx = tx - sx, dy = ty - sy, d2 = dx * dx + dy * dy;
+    if (d2 < 1 || d2 > bd) return;
+    /* снежок всё равно разобьётся о стену — такую цель пропускаем */
+    const d = Math.sqrt(d2), st = Math.max(1, Math.ceil(d / 12));
+    for (let i = 1; i <= st; i++) {
+      if (blockedShot(sx + dx * i / st, sy + dy * i / st)) return;
+    }
+    bd = d2; best = [dx / d, dy / d];
+  };
+  for (const e of game.enemies) look(e.x, e.y - 6);
+  if (game.boss && game.boss.alive) {
+    const b = game.boss;
+    look(b.x, b.y - (b.def.h || 30) * 0.45);
+  }
+  return best;
+}
+
 function updateHero(dt) {
   const h = game.hero, inp = input();
   const lv = game.lv;
@@ -458,10 +487,16 @@ function updateHero(dt) {
   if (game.bootsT > 0) game.bootsT -= dt;
   if (game.mittsT > 0) game.mittsT -= dt;
 
-  /* прицел: мышь задаёт направление, иначе — сторона движения */
-  let ax = 0, ay = 0;
-  if (gp.aimx || gp.aimy) { ax = gp.aimx; ay = gp.aimy; }
-  else if (mouse.active && !IS_TOUCH) {
+  /* прицел: правый стик — ручной; на геймпаде — автоприцел на ближнего
+     врага; мышь над полем — курсор; иначе — сторона движения */
+  let ax = 0, ay = 0, lock = false;
+  if (gp.aimx || gp.aimy) {
+    const n = Math.hypot(gp.aimx, gp.aimy);
+    ax = gp.aimx / n; ay = gp.aimy / n;
+  } else if (gp.fire || gp.ax || gp.ay || gp.left || gp.right || gp.up || gp.down) {
+    const t = autoAim(h);
+    if (t) { ax = t[0]; ay = t[1]; lock = true; }
+  } else if (mouse.active && !IS_TOUCH) {
     const wx = mouse.x + game.camX, wy = mouse.y - HUD + game.camY;
     const d = dist(wx, wy, h.x, h.y);
     if (d > 8) { ax = (wx - h.x) / d; ay = (wy - h.y) / d; }
@@ -470,7 +505,7 @@ function updateHero(dt) {
     if (mx || my) { const n = Math.hypot(mx, my); ax = mx / n; ay = my / n; }
     else { ax = [0, 1, 0, -1][h.face]; ay = h.face === 0 ? 1 : h.face === 2 ? -1 : 0; }
   }
-  h.aimx = ax; h.aimy = ay;
+  h.aimx = ax; h.aimy = ay; h.aimLock = lock;
   if (inp.fire && h.cool <= 0) fire(ax, ay);
 }
 

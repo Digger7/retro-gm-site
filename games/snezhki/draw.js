@@ -251,6 +251,20 @@ function hero(x, y) {
     hurt: h.hurtT, throwT: h.throwT, carry: game_ref.carry, charge: h.charge, t: game_ref.t,
     ball: h.cool > 0.12, sackAlways: true,
   });
+  /* стрелка прицела: куда полетит следующий снежок. Голубая пульсирует,
+     когда автоприцел поймал врага; белая — ручной прицел/сторона движения */
+  {
+    const a = Math.atan2(h.aimy || 1, h.aimx || 0);
+    const px = x + Math.cos(a) * 15, py = y - 12 + Math.sin(a) * 11;
+    cx.globalAlpha = h.aimLock ? 0.6 + 0.3 * Math.sin(game_ref.t * 9) : 0.4;
+    cx.fillStyle = h.aimLock ? '#9fe8ff' : '#eafcff';
+    cx.beginPath();
+    cx.moveTo(px + Math.cos(a) * 4, py + Math.sin(a) * 4);
+    cx.lineTo(px - Math.cos(a) * 3 + Math.sin(a) * 3, py - Math.sin(a) * 3 - Math.cos(a) * 3);
+    cx.lineTo(px - Math.cos(a) * 3 - Math.sin(a) * 3, py - Math.sin(a) * 3 + Math.cos(a) * 3);
+    cx.closePath(); cx.fill();
+    cx.globalAlpha = 1;
+  }
   /* цепкий след метели, когда заряжена */
   if (h.charge >= 100 && Math.random() < 0.4) {
     cx.fillStyle = '#9fe8ff'; cx.fillRect(x + Math.round(rnd2(-6, 6)), y - 20 + Math.round(rnd2(0, 16)), 1, 1);
@@ -505,9 +519,10 @@ function titleScreen(g) {
     text(items[i], (W - tw(items[i], 1)) / 2, y, sel ? '#ffffff' : '#8fa8d8', 1);
   }
   textC('СТРЕЛКИ/WASD ИДТИ · ПРОБЕЛ ИЛИ ЛКМ — СНЕЖКИ', 140, '#c8e8ff', 1);
-  textC('F — МЕТЕЛЬ · P — ПАУЗА · M — ЗВУК', 152, '#c8e8ff', 1);
-  textC('РЕКОРД ' + String(g.best).padStart(6, '0'), 168, '#ffe89a', 1);
-  if (Math.floor(g.t * 1.6) % 2) textC('НАЖМИТЕ ПРОБЕЛ', 178, '#ffffff', 1);
+  textC('МЫШЬ — ПРИЦЕЛ · F — МЕТЕЛЬ · P — ПАУЗА · M — ЗВУК', 152, '#c8e8ff', 1);
+  textC('ГАЕМПАД: СТИК — ХОДЬБА, СНЕЖКИ ЦЕЛЯТСЯ САМИ', 164, '#c8e8ff', 1);
+  textC('РЕКОРД ' + String(g.best).padStart(6, '0'), 178, '#ffe89a', 1);
+  if (Math.floor(g.t * 1.6) % 2) textC('НАЖМИТЕ ПРОБЕЛ', 190, '#ffffff', 1);
   textC('RETRO//ARCADE 2026', 232, '#5c7caa', 1);
 }
 function auroraT(g, col, y) {
