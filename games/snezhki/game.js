@@ -48,7 +48,7 @@ const game = {
   sneg: null, snegMeter: 0, boss: null,
   camX: 0, camY: 0, shake: 0, t: 0, dt: 0,
   spawnT: 0, packT: 0, warnT: 0, clearT: 0, introT: 0, finaleT: 0,
-  giftT: 0, bagFullT: 0, blizzardT: 0, slowT: 0, mittsT: 0, bootsT: 0,
+  giftT: 0, overT: 0, blizzardT: 0, slowT: 0, mittsT: 0, bootsT: 0,
   msg: null, flash: 0, clearBonus: 0, bossWarn: null, bossPending: null, newKind: null,
   combo: 0, comboT: 0, kills: 0, totalGifts: 0, bestCombo: 0,
   track: '',
@@ -234,7 +234,7 @@ function loadLevel(li) {
   game.pickups.length = 0; game.parts.length = 0; game.rings.length = 0;
   game.boss = null; game.sneg = null; game.snegMeter = 0;
   game.spawnT = 2.2; game.packT = lv.cfg.pack ? lv.cfg.pack * 0.7 : 0;
-  game.warnT = 0; game.blizzardT = 0; game.slowT = 0; game.giftT = 0; game.bagFullT = 0;
+  game.warnT = 0; game.blizzardT = 0; game.slowT = 0; game.giftT = 0; game.overT = 0;
   game.mittsT = 0; game.bootsT = 0; game.bossWarn = null; game.bossPending = null;
   game.newKind = newKindOf(li);
 
@@ -549,8 +549,11 @@ function hitHero(src) {
   h.vx = Math.cos(a) * 190; h.vy = Math.sin(a) * 190;
   SND.sfx('hurt'); shake(6); game.flash = 0.35;
   burst(h.x, h.y - 10, 10, '#ff5c5c', 90);
-  /* из мешка высыпается до двух подарков — их можно вернуть */
-  const drop = Math.min(game.carry, 2);
+  /* из мешка высыпается до двух подарков — их можно вернуть.
+     Что сверх мешка — сыплется всё: перегруз наказуем, но подбор
+     подарка никогда не блокируется */
+  const over = Math.max(0, game.carry - game.cap);
+  const drop = Math.min(game.carry, 2 + over);
   for (let i = 0; i < drop; i++) {
     dropGift(h.x + rnd(-18, 18), h.y + rnd(-14, 14), 'gift');
   }
@@ -779,15 +782,17 @@ function dropGift(x, y, kind) {
 
 function updateLoot(dt) {
   const h = game.hero, lv = game.lv;
-  if (game.bagFullT > 0) game.bagFullT -= dt;
+  if (game.overT > 0) game.overT -= dt;
 
   for (let i = game.gifts.length - 1; i >= 0; i--) {
     const g = game.gifts[i];
     if (g.frozen > 0) continue;
+    /* Мешок — не стена: подарок берётся всегда. Раньше при carry >= cap
+       подбор молча игнорировался, и со стороны это выглядело как
+       «подарок не собирается». Перегруз наказывается не отказом, а
+       тем, что при ударе сыплется больше (см. hitHero). */
     const near = dist(g.x, g.y - 6, h.x, h.y - 8) < 13;
-    if (near && game.carry >= game.cap) {
-      if (game.bagFullT <= 0) { game.bagFullT = 4; msg('МЕШОК ПОЛОН — НЕСИ В ЁЛКУ!', 1.6); }
-    } else if (near) {
+    if (near) {
       game.gifts.splice(i, 1);
       game.carry++;
       game.totalGifts++;
@@ -795,6 +800,10 @@ function updateLoot(dt) {
       burst(g.x, g.y - 6, 10, '#ffd98a', 80);
       SND.sfx(g.kind === 'big' ? 'biggift' : 'gift');
       if (g.kind === 'big') { game.score += 60; msg('+БОЛЬШОЙ ПОДАРОК', 1.1); }
+      if (game.carry === game.cap + 1 && game.overT <= 0) {
+        game.overT = 6;
+        msg('ПЕРЕГРУЗ! НЕСИ В ЁЛКУ — В БОЮ РАССЫПЕТСЯ!', 2);
+      }
       continue;
     }
     /* лиса может выхватить подарок с земли */
@@ -815,7 +824,7 @@ function updateLoot(dt) {
   if (game.carry > 0 && dt2 < 26) {
     const n = game.carry;
     game.banked += n; game.carry = 0; game.totalGifts += 0;
-    const mult = 1 + Math.floor(n / 3);
+    const mult = Math.min(5, 1 + Math.floor(n / 3));
     game.score += n * 80 * mult;
     h.charge = Math.min(CHARGE_MAX, h.charge + n * 9);
     game.hearts = Math.min(START_HEARTS + 2, game.hearts + (n >= 5 ? 1 : 0));

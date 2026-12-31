@@ -405,13 +405,18 @@ function hud(g, th) {
   for (let i = 0; i < 6; i++) heart(4 + i * 8, 3, i < g.hearts ? '#ff5c7c' : '#26305a');
   text('X' + Math.max(0, g.lives), 4, 13, '#e8f4ff', 1);
 
-  const full = g.carry >= g.cap;
-  text('МЕШОК', 52, 3, full ? '#ffe89a' : '#8fa8d8', 1);
-  for (let i = 0; i < Math.min(g.cap, 8); i++) {
-    cx.fillStyle = i < g.carry ? (full ? '#ffe89a' : '#9fe8ff') : '#22305c';
+  /* мешок: ёмкость кремовым, что сверх ёмкости — красным (перегруз) */
+  const over = Math.max(0, g.carry - g.cap);
+  const full = over > 0 || g.carry >= g.cap;
+  text('МЕШОК', 52, 3, over ? (Math.floor(g.t * 6) % 2 ? '#ff8a6b' : '#ffe89a')
+    : (full ? '#ffe89a' : '#8fa8d8'), 1);
+  const slots = Math.min(10, Math.max(g.cap, g.carry));
+  for (let i = 0; i < slots; i++) {
+    cx.fillStyle = i >= g.cap ? '#ff5c5c'
+      : (i < g.carry ? (full ? '#ffe89a' : '#9fe8ff') : '#22305c');
     cx.fillRect(96 + i * 4, 4, 3, 5);
   }
-  if (g.cap > 8) text('+' + (g.cap - 8), 128, 3, '#8fa8d8', 1);
+  if (g.cap > 10) text('+' + (g.cap - 10), 98 + slots * 4, 3, '#8fa8d8', 1);
 
   text('ЁЛКА ' + g.banked + '/' + g.quota, 150, 3, '#ffe89a', 1);
   right(String(g.score).padStart(6, '0'), 4, 3, '#ffffff');
