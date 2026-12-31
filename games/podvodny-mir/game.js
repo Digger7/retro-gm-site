@@ -2,7 +2,7 @@
    «ПОДВОДНЫЙ МИР» — трёхмерная ретро-аркада.
    Собственный мини-движок на WebGL (без внешних зависимостей):
    256×192, палитра ZX Spectrum, туман воды, чиптюн-музыка.
-   Героиня — юная водолазка Нерита: плавает среди красочных кораллов
+   Героиня — прекрасная русалка Нерита: плавает среди красочных кораллов
    и рифов, собирает сокровища со дна, рубит акул и морских тварей
    мечом, а в конце каждой из 8 глав ждёт босс — от Акулы-Пожирателя
    до Владыки Глубин.
@@ -292,12 +292,18 @@ function buildMeshes() {
     }
     return mesh(p, n, ix);
   })();
+  M.ray = (function () { // столб света: вертикальная плоскость от дна (y=0) вверх (y=1)
+    const p = [-0.5,0,0, 0.5,0,0, 0.5,1,0, -0.5,1,0];
+    const n = [0,0,1, 0,0,1, 0,0,1, 0,0,1];
+    return mesh(p, n, [0,1,2, 0,2,3]);
+  })();
 }
 buildMeshes();
 
 /* ── статический мир (песок + кораллы + рифы), запечённый меш ── */
 let staticMesh = null;
 let shipwreck = [];   // части корабля для уровня 5 (рисуется динамически)
+let rays = [];        // столбы света с поверхности (позиции уровня)
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -336,6 +342,7 @@ function buildStaticWorld(levelIdx, seed) {
   staticPos = []; staticNrm = []; staticCol = [];
   const rnd = mulberry32(seed);
   shipwreck = [];
+  rays = [];
 
   /* Песчаное дно: сетка 24×24; высота — общая функция координат,
      поэтому углы соседних клеток совпадают и щелей между тайлами нет */
@@ -415,6 +422,19 @@ function buildStaticWorld(levelIdx, seed) {
     const h = 3 + rnd() * 5;
     const col = rnd() < 0.5 ? RGB.dgreen : RGB.tgreen;
     bake(M.cyl, mMul(mTrans(x, h / 2, z), mMul(mRotZ((rnd() - 0.5) * 0.25), mScale(0.16, h, 0.16))), col);
+  }
+
+  /* Столбы света с поверхности — мягкие лучи, пробивающиеся сквозь толщу воды */
+  for (let i = 0; i < 12; i++) {
+    rays.push({
+      x: (rnd() * 2 - 1) * (HALF - 6),
+      z: (rnd() * 2 - 1) * (HALF - 6),
+      w: 2.4 + rnd() * 3.6,
+      rot: rnd() * Math.PI,
+      tilt: (rnd() - 0.5) * 0.28,
+      a: 0.05 + rnd() * 0.05,
+      ph: rnd() * 6.28,
+    });
   }
 
   /* Уровень 5 — затонувший корабль */
@@ -515,28 +535,97 @@ function drawParts(parts, baseMtx) {
 /* Все «модели» — функции, возвращающие список частей в локальных координатах.
    baseMtx = world-матрица (позиция + поворот). */
 
-function modelDiver(t, swing) {
-  /* Нерита: тело, голова с маской, хвост-ласты, руки, меч */
-  const skin = RGB.skin, suit = RGB.cyan, hair = RGB.dyel;
-  const parts = [
-    { mesh: M.box, pos: [0, 0, 0], scale: [0.55, 0.75, 0.35], col: suit },          // торс
-    { mesh: M.sphere, pos: [0, 0.62, 0], scale: [0.42, 0.46, 0.42], col: skin },    // голова
-    { mesh: M.box, pos: [0, 0.72, 0.16], scale: [0.34, 0.16, 0.14], col: RGB.black },// маска
-    { mesh: M.box, pos: [0, 0.86, -0.05], scale: [0.4, 0.2, 0.4], col: hair },      // волосы
-    { mesh: M.box, pos: [-0.36, 0.1, 0], scale: [0.16, 0.5, 0.16], col: skin, rotX: -0.3 },  // левая рука
-  ];
-  /* правая рука с мечом — замах вокруг плеча: из позади-вниз вперёд-вверх */
+function modelMermaid(t, swing, move) {
+  /* Русалка Нерита: длинные огненные волосы, ракушки-топ, золотой пояс и
+     изумрудный рыбий хвост с плавником. В покое она мягко парит, а в
+     движении хвост, плавник и локоны работают сильнее и размашистее.
+     Правая рука с мечом делает замах вокруг плеча, как и раньше. */
+  const mv = move === undefined ? 0.4 : move;   // 0 — парит, 1 — плывёт во весь дух
+  const skin = RGB.skin, hair = RGB.red, hairD = RGB.dred;
+  const parts = [];
+
+  /* корпус, шея, ракушки-топ с жемчужиной */
+  parts.push({ mesh: M.sphere, pos: [0, 0.12, 0], scale: [0.46, 0.58, 0.34], col: skin });
+  parts.push({ mesh: M.sphere, pos: [0, 0.4, 0], scale: [0.22, 0.24, 0.22], col: skin });
+  parts.push({ mesh: M.sphere, pos: [-0.11, 0.22, 0.15], scale: [0.2, 0.17, 0.12], col: RGB.pink });
+  parts.push({ mesh: M.sphere, pos: [0.11, 0.22, 0.15], scale: [0.2, 0.17, 0.12], col: RGB.pink });
+  parts.push({ mesh: M.sphere, pos: [0, 0.22, 0.21], scale: [0.09, 0.09, 0.07], col: RGB.yel });
+  /* золотой пояс на стыке с хвостом */
+  parts.push({ mesh: M.sphere, pos: [0, -0.1, 0], scale: [0.58, 0.13, 0.42], col: RGB.yel });
+  parts.push({ mesh: M.sphere, pos: [0, -0.1, 0.2], scale: [0.14, 0.14, 0.1], col: RGB.cyan });
+
+  /* голова, глаза (изредка моргают), улыбка */
+  const blink = (t % 4.3) > 4.12 ? 0.25 : 1;
+  parts.push({ mesh: M.sphere, pos: [0, 0.64, 0.02], scale: [0.42, 0.46, 0.42], col: skin });
+  parts.push({ mesh: M.sphere, pos: [-0.09, 0.66, 0.21], scale: [0.07, 0.09 * blink, 0.05], col: RGB.black });
+  parts.push({ mesh: M.sphere, pos: [0.09, 0.66, 0.21], scale: [0.07, 0.09 * blink, 0.05], col: RGB.black });
+  parts.push({ mesh: M.box, pos: [0, 0.52, 0.21], scale: [0.1, 0.035, 0.03], col: RGB.red });
+  /* пышная шапка волос, чёлка и цветок-ракушка сбоку */
+  parts.push({ mesh: M.sphere, pos: [0, 0.78, -0.03], scale: [0.5, 0.38, 0.52], col: hair });
+  parts.push({ mesh: M.sphere, pos: [-0.16, 0.7, 0.15], scale: [0.2, 0.26, 0.16], col: hair });
+  parts.push({ mesh: M.sphere, pos: [0.16, 0.7, 0.15], scale: [0.2, 0.26, 0.16], col: hair });
+  parts.push({ mesh: M.sphere, pos: [0.24, 0.82, 0.02], scale: [0.14, 0.14, 0.14], col: RGB.pink });
+  parts.push({ mesh: M.sphere, pos: [0.24, 0.82, 0.08], scale: [0.07, 0.07, 0.07], col: RGB.yel });
+
+  /* струящиеся локоны: три пряди по три сегмента, колышутся волной */
+  const hairX = [-0.19, 0, 0.19];
+  const hairPh = [0, 1.1, 2.2];
+  for (let s = 0; s < 3; s++) {
+    for (let k = 0; k < 3; k++) {
+      const f = (k + 1) / 3;
+      const sway = Math.sin(t * (2.2 + mv * 1.6) - k * 0.9 + hairPh[s]) * (0.04 + 0.06 * k) * (0.7 + mv * 0.7);
+      const lift = Math.cos(t * 1.8 - k * 0.7 + hairPh[s]) * 0.03 * k;
+      parts.push({
+        mesh: M.sphere,
+        pos: [hairX[s] * (1 - f * 0.3) + sway, 0.68 - f * 0.26 + lift, -0.14 - f * (0.24 + mv * 0.06)],
+        scale: [0.2 - f * 0.05, 0.22 - f * 0.04, 0.32],
+        col: s === 1 ? hairD : hair,
+      });
+    }
+  }
+
+  /* хвост: цепочка сегментов, по которой бежит волна (слева-направо) */
+  const phase = t * (3.0 + mv * 2.4);
+  const tailCols = [RGB.dcyan, RGB.cyan, RGB.cyan, RGB.tgreen, RGB.tgreen, RGB.dcyan];
+  const tailN = 6;
+  let tipX = 0, tipY = 0, tipZ = 0;
+  for (let i = 0; i < tailN; i++) {
+    const f = i / (tailN - 1);
+    const amp = (0.03 + f * 0.13) * (0.55 + mv * 0.75);
+    const x = Math.sin(phase - i * 0.78) * amp;
+    const y = -0.14 - i * 0.145;
+    const z = -0.02 - f * 0.12;
+    const r = 0.34 - f * 0.19;
+    parts.push({ mesh: M.sphere, pos: [x, y, z], scale: [r * 2, 0.36, r * 2 * 0.92], col: tailCols[i] });
+    if (i === tailN - 1) { tipX = x; tipY = y; tipZ = z; }
+  }
+  /* плавник-хвост: две лопасти, взмахивают в такт волне */
+  const wag = Math.sin(phase - (tailN - 1) * 0.78);
+  const flukeY = tipY - 0.1;
+  parts.push({ mesh: M.sphere, pos: [tipX, flukeY, tipZ - 0.08], scale: [0.2, 0.16, 0.26], col: RGB.tgreen });
+  parts.push({ mesh: M.sphere, pos: [tipX + 0.2, flukeY - 0.02, tipZ - 0.14], rotY: 0.62 + wag * 0.22, scale: [0.52, 0.08, 0.36], col: RGB.tgreen });
+  parts.push({ mesh: M.sphere, pos: [tipX - 0.2, flukeY - 0.02, tipZ - 0.14], rotY: -0.62 + wag * 0.22, scale: [0.52, 0.08, 0.36], col: RGB.cyan });
+  /* маленький спинной плавничок на поясе */
+  parts.push({ mesh: M.fin, pos: [0, -0.2, -0.02], rotY: Math.PI, scale: [1, 0.34, 0.38], col: RGB.pink });
+
+  /* левая рука изящно отведена в сторону и плавно покачивается */
+  const armL = mMul(mTrans(-0.3, 0.32, 0),
+    mMul(mRotZ(-0.5 - Math.sin(t * 1.9) * 0.12), mRotX(0.55 + Math.sin(t * 2.1) * 0.18 - swing * 0.6)));
+  parts.push({ mesh: M.sphere, mtx: armL, pos: [0, -0.18, 0], scale: [0.14, 0.42, 0.14], col: skin });
+  parts.push({ mesh: M.sphere, mtx: armL, pos: [0, -0.42, 0], scale: [0.15, 0.15, 0.15], col: skin });
+
+  /* правая рука с мечом: рукоять в ладони, клинок с блеском и остриём;
+     замах вокруг плеча — из покоя вперёд-вверх только во время удара */
   const armA = 0.6 - swing * 2.4;
-  const shoulder = mMul(mTrans(0.36, 0.25, 0), mRotX(armA));
-  parts.push({ mesh: M.box, mtx: shoulder, pos: [0, -0.22, 0], scale: [0.16, 0.45, 0.16], col: skin });
-  parts.push({ mesh: M.box, mtx: shoulder, pos: [0, -0.62, 0], scale: [0.09, 1.0, 0.09], col: RGB.lgrey }); // клинок
-  parts.push({ mesh: M.box, mtx: shoulder, pos: [0, -0.14, 0], scale: [0.28, 0.09, 0.12], col: RGB.yel });   // гарда
-  /* ноги с ластами */
-  const kick = Math.sin(t * 6) * 0.35;
-  parts.push({ mesh: M.box, pos: [-0.16, -0.55, 0], scale: [0.18, 0.55, 0.18], col: suit, rotX: kick });
-  parts.push({ mesh: M.box, pos: [0.16, -0.55, 0], scale: [0.18, 0.55, 0.18], col: suit, rotX: -kick });
-  parts.push({ mesh: M.box, pos: [-0.16, -0.9, 0.12], scale: [0.22, 0.1, 0.4], col: RGB.yel, rotX: kick });
-  parts.push({ mesh: M.box, pos: [0.16, -0.9, 0.12], scale: [0.22, 0.1, 0.4], col: RGB.yel, rotX: -kick });
+  const shoulder = mMul(mTrans(0.33, 0.32, 0), mRotX(armA));
+  parts.push({ mesh: M.sphere, mtx: shoulder, pos: [0, -0.2, 0], scale: [0.14, 0.42, 0.14], col: skin });
+  parts.push({ mesh: M.sphere, mtx: shoulder, pos: [0, -0.43, 0], scale: [0.15, 0.15, 0.15], col: skin });
+  parts.push({ mesh: M.sphere, mtx: shoulder, pos: [0, -0.25, 0], scale: [0.12, 0.12, 0.12], col: RGB.yel });      // навершие
+  parts.push({ mesh: M.box, mtx: shoulder, pos: [0, -0.37, 0], scale: [0.08, 0.22, 0.08], col: RGB.brown });      // рукоять
+  parts.push({ mesh: M.box, mtx: shoulder, pos: [0, -0.5, 0], scale: [0.36, 0.08, 0.12], col: RGB.yel });          // гарда
+  parts.push({ mesh: M.box, mtx: shoulder, pos: [0, -0.98, 0], scale: [0.13, 0.9, 0.06], col: RGB.lgrey });        // клинок
+  parts.push({ mesh: M.box, mtx: shoulder, pos: [0, -0.98, 0.035], scale: [0.04, 0.86, 0.02], col: RGB.white });   // блеск грани
+  parts.push({ mesh: M.cone, mtx: shoulder, pos: [0, -1.54, 0], rotZ: Math.PI, scale: [0.13, 0.22, 0.06], col: RGB.white }); // остриё
   return parts;
 }
 
@@ -700,6 +789,8 @@ const BOSS_SCALE = [3.2, 3.0, 2.6, 2.6, 2.8, 3.0, 3.4, 3.2];
 const BOSS_HP = [14, 16, 15, 18, 17, 16, 20, 26];
 const BOSS_SPEED = [4.6, 3.6, 4.4, 3.0, 3.4, 3.2, 4.2, 4.0];
 const BOSS_COL = [RGB.grey, RGB.mag, RGB.dgreen, RGB.red, RGB.yel, RGB.cyan, RGB.dblue, RGB.dmag];
+/* пауза между залпами боссов (0 — босс бьёт только тараном/маневром) */
+const BOSS_FIRE_CD = [0, 2.8, 0, 3.2, 2.6, 3.0, 3.4, 2.4];
 
 /* ── ввод ────────────────────────────────────────────────────── */
 const keys = {};
@@ -708,11 +799,18 @@ let gpStartPrev = false, gpConfirmPrev = false;
 window.addEventListener('keydown', e => {
   keys[e.code] = true;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
-  if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
-  if (e.code === 'Enter') primaryAction();
+  if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) togglePause();
+  if (e.code === 'Enter' && !e.repeat) primaryAction();
+  /* ПРОБЕЛ в меню/интро/финале — подтверждение (в игре это удар мечом).
+     Так обещание «ПРОБЕЛ — СТАРТ» на титуле и кнопка A сенсорного пульта
+     (она шлёт Space) действительно работают. */
+  if (e.code === 'Space' && !e.repeat && game.state !== 'play' && game.state !== 'pause') primaryAction();
+  if (e.code === 'KeyM' && !e.repeat) toggleMute();
   unlockAudio();
 });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
+/* окно потеряло фокус — не даём «залипнуть» зажатой клавише */
+window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 cv.addEventListener('mousedown', () => { primaryAction(); unlockAudio(); });
 cv.addEventListener('touchstart', e => { primaryAction(); unlockAudio(); e.preventDefault(); }, { passive: false });
 
@@ -749,13 +847,25 @@ function gpState() {
 /* ── звук: WebAudio-чиптюн ───────────────────────────────────── */
 let AC = null, musicGain = null, sfxGain = null;
 let musicTimer = null, musicStep = 0;
+let muted = false;
+
+function applyVolume() {
+  if (musicGain) musicGain.gain.value = muted ? 0 : 0.13;
+  if (sfxGain) sfxGain.gain.value = muted ? 0 : 0.2;
+}
+function toggleMute() {
+  muted = !muted;
+  applyVolume();
+  if (game.state === 'play') setMsg(muted ? 'ЗВУК ВЫКЛ' : 'ЗВУК ВКЛ', P.lgrey, 1.2);
+}
 
 function unlockAudio() {
   if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
   try {
     AC = new (window.AudioContext || window.webkitAudioContext)();
-    musicGain = AC.createGain(); musicGain.gain.value = 0.13; musicGain.connect(AC.destination);
-    sfxGain = AC.createGain(); sfxGain.gain.value = 0.2; sfxGain.connect(AC.destination);
+    musicGain = AC.createGain(); musicGain.connect(AC.destination);
+    sfxGain = AC.createGain(); sfxGain.connect(AC.destination);
+    applyVolume();
     startMusic();
   } catch (e) { AC = null; }
 }
@@ -787,21 +897,25 @@ function noise(dur, when, vol) {
   src.start(t0);
 }
 
-/* морская чиптюн-петля: минорная мелодия + бас */
+/* морская чиптюн-петля: минорная мелодия + бас; в бою с боссом — тревожнее */
 const MELODY = [220, 0, 262, 220, 196, 0, 175, 196, 220, 262, 294, 262, 220, 0, 196, 175];
+const BOSS_MELODY = [220, 262, 233, 175, 220, 262, 294, 262, 233, 220, 175, 196, 220, 233, 262, 196];
 const BASS = [110, 110, 87, 87, 98, 98, 110, 131];
 function startMusic() {
   if (musicTimer) return;
   musicTimer = setInterval(() => {
-    if (!AC || game.state !== 'play') return;
+    if (!AC || muted || game.state !== 'play') return;
     const s = musicStep++;
-    const m = MELODY[s % MELODY.length];
-    if (m) tone(m, 0.18, 'triangle', 0, 0.9);
-    if (s % 2 === 0) {
-      const b = BASS[(s / 2) % BASS.length];
-      tone(b, 0.3, 'square', 0, 0.5);
+    const urgent = !!(boss && game.bossActive);
+    const mel = urgent ? BOSS_MELODY : MELODY;
+    const m = mel[s % mel.length];
+    if (m) tone(m, urgent ? 0.13 : 0.18, 'triangle', 0, 0.9);
+    const bassStep = urgent ? 1 : 2;
+    if (s % bassStep === 0) {
+      const b = BASS[((s / bassStep) | 0) % BASS.length] * (urgent ? 0.75 : 1);
+      tone(b, urgent ? 0.2 : 0.3, 'square', 0, 0.5);
     }
-    if (s % 8 === 4) noise(0.05, 0, 0.15);
+    if (s % (urgent ? 4 : 8) === 4) noise(0.05, 0, 0.15);
   }, 210);
 }
 
@@ -814,6 +928,8 @@ function sfxHurt() { tone(160, 0.25, 'sawtooth', 0, 0.9, sfxGain); noise(0.2, 0,
 function sfxBoss() { tone(80, 0.6, 'sawtooth', 0, 1, sfxGain); tone(60, 0.7, 'sawtooth', 0.3, 1, sfxGain); noise(0.5, 0.1, 0.4); }
 function sfxLevel() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.16, 'square', i * 0.13, 0.8, sfxGain)); }
 function sfxOver() { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.3, 'triangle', i * 0.25, 0.9, sfxGain)); }
+function sfxBossShot() { tone(150, 0.16, 'sawtooth', 0, 0.55, sfxGain); tone(90, 0.2, 'square', 0.05, 0.45, sfxGain); }
+function sfxBlock() { tone(1200, 0.05, 'square', 0, 0.35, sfxGain); }
 
 /* ── пиксельный шрифт (латиница + кириллица, как в других играх) ── */
 const FONT = {
@@ -898,7 +1014,8 @@ const player = {
   swing: 0, swingT: 0,        // анимация меча
   attackCD: 0,
   inv: 0,                     // неуязвимость после удара
-  kick: 0,
+  bank: 0,                    // плавный крен в поворот (анимация русалки)
+  bubbleT: 0,                 // таймер пузырьков за хвостом
 };
 
 let fishes = [];        // декоративные рыбки
@@ -908,9 +1025,26 @@ let coins = [];
 let bubbles = [];
 let particles = [];
 let boss = null;
+let shots = [];         // снаряды боссов: шары, камни, иглы и кольца
+let trail = [];         // пузырьковый след за героиней
 let slashWave = null;   // {t, pos}
+let hurtFlash = 0;      // красная вспышка при ранении
 let introT = 0, clearT = 0, titleT = 0;
 let msg = null;         // {text, t, col}
+
+/* рекорд в localStorage (если хранилище недоступно — просто в памяти) */
+const RECORD_KEY = 'retro_podvodny_record';
+let record = 0;
+try { record = parseInt(localStorage.getItem(RECORD_KEY) || '0', 10) || 0; } catch (e) { record = 0; }
+let newRecord = false;
+function saveRecord() {
+  if (game.score > record) {
+    record = game.score;
+    try { localStorage.setItem(RECORD_KEY, String(record)); } catch (e) {}
+    return true;
+  }
+  return false;
+}
 
 function setMsg(text, col, dur) { msg = { text, col: col || P.yel, t: dur || 2.2 }; }
 
@@ -927,6 +1061,9 @@ function startLevel(idx) {
   treasures = [];
   coins = [];
   particles = [];
+  shots = [];
+  trail = [];
+  hurtFlash = 0;
   slashWave = null;
   msg = null;
 
@@ -936,6 +1073,7 @@ function startLevel(idx) {
   player.swing = 0; player.swingT = 0;
   player.attackCD = 0;
   player.inv = 1;
+  player.bank = 0; player.bubbleT = 0;
 
   const rnd = mulberry32(999 + idx * 101);
 
@@ -1033,6 +1171,7 @@ function spawnBoss() {
     col: BOSS_COL[game.level],
     t: 0, hitT: 0,
     dashT: 3, dashing: 0,
+    shootT: 2.2, tele: 0,     // таймер залпа и телеграф (мигание перед выстрелом)
   };
   game.bossActive = true;
   setMsg('БОСС: ' + L.bossName, P.red, 3);
@@ -1069,13 +1208,15 @@ function enterTitle() {
   game.level = 0;
   game.bossActive = false;
   boss = null; enemies = []; treasures = []; coins = [];
-  particles = []; slashWave = null; msg = null;
+  particles = []; shots = []; trail = []; slashWave = null; msg = null;
+  hurtFlash = 0; newRecord = false;
   player.swing = 0; player.swingT = 0; player.attackCD = 0; player.inv = 0;
+  player.bank = 0; player.bubbleT = 0;
   initTitleScene();
 }
 
 function primaryAction() {
-  if (game.state === 'title') { game.score = 0; game.lives = 3; startLevel(0); }
+  if (game.state === 'title') { game.score = 0; game.lives = 3; newRecord = false; startLevel(0); }
   else if (game.state === 'gameover' || game.state === 'victory') enterTitle();
   else if (game.state === 'intro') { game.state = 'play'; }
 }
@@ -1096,6 +1237,7 @@ function playerAttack() {
   /* попадание: конус перед героем */
   const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
   const tryHit = (e, range, dmg) => {
+    if (e.dead) return false;
     const dx = e.pos[0] - player.pos[0], dy = e.pos[1] - player.pos[1], dz = e.pos[2] - player.pos[2];
     const d = Math.hypot(dx, dy, dz);
     if (d > range) return false;
@@ -1103,22 +1245,47 @@ function playerAttack() {
     if (dot < 0.35) return false;
     e.hp -= dmg;
     e.hitT = 0.15;
-    /* отбрасывание */
-    e.vel[0] += dx / d * 4; e.vel[1] += 1.5; e.vel[2] += dz / d * 4;
+    /* отбрасывание (босс слишком тяжёл, чтобы его отбросить) */
+    if (e !== boss) { e.vel[0] += dx / d * 4; e.vel[1] += 1.5; e.vel[2] += dz / d * 4; }
     spawnParticles(e.pos, e.col, 6);
     if (e.hp <= 0) {
       if (e === boss) bossDefeated();
       else {
+        /* враг действительно погибает: помечаем и убираем из списка после
+           обхода — иначе он продолжал бы гнаться за героиней и повторно
+           приносить очки за каждый удар */
+        e.dead = true;
         sfxKill();
         game.score += 50;
         spawnParticles(e.pos, e.col, 12);
+        /* с поверженного врага иногда падает монетка */
+        if (Math.random() < 0.45) {
+          coins.push({
+            pos: [e.pos[0], Math.max(1.3, Math.min(WATER_Y - 2, e.pos[1])), e.pos[2]],
+            taken: false, spin: Math.random() * 6,
+          });
+        }
         if (Math.random() < 0.18 && game.lives < 5) { game.lives++; setMsg('♥ +1', P.red, 1.2); }
       }
     } else sfxHit();
     return true;
   };
   for (const e of enemies) tryHit(e, 3.6, 1);
+  for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].dead) enemies.splice(i, 1);
   if (boss) tryHit(boss, 4.2 + boss.size * 0.4, 1);
+  /* меч сбивает и вражеские снаряды в конусе перед героиней */
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const s = shots[i];
+    if (s.kind === 'ring') continue;
+    const dx = s.pos[0] - player.pos[0], dy = s.pos[1] - player.pos[1], dz = s.pos[2] - player.pos[2];
+    const d = Math.hypot(dx, dy, dz) || 1;
+    if (d < 4.0 && (dx * fx + dz * fz) / d > 0.25) {
+      spawnParticles(s.pos, s.col, 5);
+      shots.splice(i, 1);
+      game.score += 5;
+      sfxBlock();
+    }
+  }
 }
 
 function bossDefeated() {
@@ -1127,6 +1294,7 @@ function bossDefeated() {
   spawnParticles(boss.pos, boss.col, 40);
   sfxLevel();
   boss = null;
+  shots = [];
   game.state = 'cleared';
   clearT = 0;
 }
@@ -1135,11 +1303,13 @@ function hurtPlayer(dmg) {
   if (player.inv > 0) return;
   game.lives -= dmg;
   player.inv = 1.6;
+  hurtFlash = 0.45;
   sfxHurt();
   spawnParticles(player.pos, RGB.red, 8);
   if (game.lives <= 0) {
     game.lives = 0;
     game.state = 'gameover';
+    newRecord = saveRecord();
     sfxOver();
   }
 }
@@ -1195,6 +1365,16 @@ function update(dt) {
     if (p.t <= 0) particles.splice(i, 1);
   }
   if (slashWave) { slashWave.t += dt; if (slashWave.t > 0.25) slashWave = null; }
+  if (hurtFlash > 0) hurtFlash = Math.max(0, hurtFlash - dt);
+  /* пузырьковый след героини */
+  for (let i = trail.length - 1; i >= 0; i--) {
+    const b = trail[i];
+    b.t -= dt;
+    b.pos[0] += Math.sin(b.t * 6 + b.ph) * 0.45 * dt;
+    b.pos[1] += b.v * dt;
+    b.pos[2] += Math.cos(b.t * 5 + b.ph) * 0.45 * dt;
+    if (b.t <= 0 || b.pos[1] > WATER_Y - 0.3) trail.splice(i, 1);
+  }
 
   if (game.state === 'title') { titleT += dt; updateFishes(dt); return; }
   if (game.state === 'intro') {
@@ -1205,8 +1385,10 @@ function update(dt) {
   if (game.state === 'cleared') {
     clearT += dt;
     if (clearT > 3) {
-      if (game.level >= LEVELS.length - 1) game.state = 'victory';
-      else startLevel(game.level + 1);
+      if (game.level >= LEVELS.length - 1) {
+        game.state = 'victory';
+        newRecord = saveRecord();
+      } else startLevel(game.level + 1);
     }
     return;
   }
@@ -1226,6 +1408,7 @@ function update(dt) {
   fwd = Math.max(-1, Math.min(1, fwd));
   turn = Math.max(-1, Math.min(1, turn));
   up = Math.max(-1, Math.min(1, up));
+  player.bank = (player.bank || 0) + (turn - (player.bank || 0)) * Math.min(1, 6 * dt);
 
   /* turn > 0 — вправо (D / стик вправо / D-pad вправо): камера смотрит вдоль
      +Z, поэтому экранное «вправо» — это уменьшение yaw (поворот к −X) */
@@ -1246,10 +1429,30 @@ function update(dt) {
   player.pos[1] = Math.max(1.4, Math.min(WATER_Y - 1.5, player.pos[1]));
 
   if (keyDown('Space') || gp.attack) playerAttack();
-  player.swingT += dt;
-  if (player.swingT > 0.35) player.swingT = 0;
+  /* замах мечом идёт только после удара (swingT > 0) и длится 0.35 с;
+     в покое swingT = 0 — иначе рука бесконечно «машет палкой» */
+  if (player.swingT > 0) {
+    player.swingT += dt;
+    if (player.swingT > 0.35) player.swingT = 0;
+  }
   player.attackCD = Math.max(0, player.attackCD - dt);
   player.inv = Math.max(0, player.inv - dt);
+
+  /* пузырьки из-под хвоста, когда русалка плывёт */
+  player.bubbleT = (player.bubbleT || 0) - dt;
+  const moving = Math.abs(fwd) > 0.1 || Math.abs(up) > 0.1;
+  if (moving && player.bubbleT <= 0 && trail.length < 70) {
+    player.bubbleT = 0.085;
+    trail.push({
+      pos: [player.pos[0] - fx * 0.5 + (Math.random() - 0.5) * 0.5,
+            player.pos[1] - 0.5 + (Math.random() - 0.5) * 0.4,
+            player.pos[2] - fz * 0.5 + (Math.random() - 0.5) * 0.5],
+      v: 0.9 + Math.random() * 0.9,
+      s: 0.08 + Math.random() * 0.1,
+      t: 1.6 + Math.random() * 1.2,
+      ph: Math.random() * 6.28,
+    });
+  }
 
   /* сбор сокровищ */
   for (const tr of treasures) {
@@ -1280,6 +1483,7 @@ function update(dt) {
   }
 
   updateEnemies(dt);
+  updateShots(dt);
   updateFishes(dt);
 }
 
@@ -1339,24 +1543,54 @@ function updateEnemies(dt) {
     boss.t += dt;
     boss.hitT = Math.max(0, boss.hitT - dt);
     const d = dist3(boss.pos, player.pos);
+    const dir = norm3(sub3(player.pos, boss.pos));
+    const sp = BOSS_SPEED[game.level];
+    /* краб и медуза не таранят: краб ползёт по дну, медуза парит и бьёт кольцом */
+    const calm = boss.kind === 'jelly' || boss.kind === 'crab';
     boss.dashT -= dt;
     if (boss.dashing > 0) {
       boss.dashing -= dt;
-    } else if (boss.dashT <= 0 && d < 40) {
-      const dir = norm3(sub3(player.pos, boss.pos));
-      boss.vel[0] = dir[0] * BOSS_SPEED[game.level] * 2.2;
+    } else if (!calm && boss.dashT <= 0 && d < 40) {
+      boss.vel[0] = dir[0] * sp * 2.2;
       boss.vel[1] = dir[1] * 2;
-      boss.vel[2] = dir[2] * BOSS_SPEED[game.level] * 2.2;
+      boss.vel[2] = dir[2] * sp * 2.2;
       boss.dashing = 0.8;
       boss.dashT = 3.5 + Math.random() * 2;
       sfxBoss();
     }
-    const dir = norm3(sub3(player.pos, boss.pos));
-    const sp = BOSS_SPEED[game.level];
+
+    /* залп: сначала короткий телеграф (мигание), потом выстрел */
+    if (boss.tele > 0) {
+      boss.tele -= dt;
+      if (boss.tele <= 0) {
+        bossFire(boss);
+        boss.shootT = BOSS_FIRE_CD[game.level];
+      }
+    } else if (BOSS_FIRE_CD[game.level] > 0 && boss.dashing <= 0) {
+      boss.shootT -= dt;
+      if (boss.shootT <= 0 && d < 40) boss.tele = 0.5;
+    }
+
     if (boss.dashing <= 0) {
-      boss.vel[0] += (dir[0] * sp - boss.vel[0]) * 1.5 * dt;
-      boss.vel[1] += (dir[1] * sp * 0.5 - boss.vel[1]) * 1.5 * dt;
-      boss.vel[2] += (dir[2] * sp - boss.vel[2]) * 1.5 * dt;
+      let tx = dir[0] * sp, ty = dir[1] * sp * 0.5, tz = dir[2] * sp;
+      if (boss.kind === 'octopus' || boss.kind === 'eel') {
+        /* поперечный маневр: осьминог обходит сбоку, мурена идёт зигзагом */
+        const k = boss.kind === 'eel'
+          ? Math.sin(boss.t * 4.2) * 3.6
+          : Math.cos(boss.t * 1.1) * 2.6;
+        tx += -dir[2] * k; tz += dir[0] * k;
+      }
+      if (boss.kind === 'crab') {
+        /* краб держится у дна и семенит быстрее */
+        tx *= 1.25; tz *= 1.25; ty = (2.6 - boss.pos[1]) * 2.2;
+      } else if (boss.kind === 'jelly') {
+        /* медуза медленно парит вверх-вниз */
+        ty = Math.sin(boss.t * 1.4) * 1.1; tx *= 0.75; tz *= 0.75;
+      }
+      if (boss.tele > 0) { tx *= 0.25; ty = 0; tz *= 0.25; }
+      boss.vel[0] += (tx - boss.vel[0]) * 1.5 * dt;
+      boss.vel[1] += (ty - boss.vel[1]) * 1.5 * dt;
+      boss.vel[2] += (tz - boss.vel[2]) * 1.5 * dt;
     }
     boss.pos[0] += boss.vel[0] * dt;
     boss.pos[1] += boss.vel[1] * dt;
@@ -1366,6 +1600,71 @@ function updateEnemies(dt) {
     boss.pos[2] = Math.max(-HALF + 2, Math.min(HALF - 2, boss.pos[2]));
     if (Math.hypot(boss.vel[0], boss.vel[2]) > 0.5) boss.yaw = Math.atan2(boss.vel[0], boss.vel[2]);
     if (d < 1.6 + boss.size) hurtPlayer(game.level >= 7 ? 2 : 1);
+  }
+}
+
+/* ── снаряды боссов ──────────────────────────────────────────── */
+function addShot(kind, pos, vel, col, r, life) {
+  shots.push({
+    kind, pos: [pos[0], pos[1], pos[2]],
+    vel: vel ? [vel[0], vel[1], vel[2]] : [0, 0, 0],
+    col, r: r || 0.45, t: 0, life: life || 4, hit: false,
+  });
+}
+/* выстрел под углом ang к направлению на игрока */
+function fireSpread(b, dir, ang, sp, col) {
+  const c = Math.cos(ang), s = Math.sin(ang);
+  const dx = dir[0] * c - dir[2] * s;
+  const dz = dir[0] * s + dir[2] * c;
+  const ox = b.pos[0] + dx * b.size * 0.45, oy = b.pos[1] + dir[1] * b.size * 0.25, oz = b.pos[2] + dz * b.size * 0.45;
+  addShot('orb', [ox, oy, oz], [dx * sp, dir[1] * sp * 0.45, dz * sp], col, 0.42, 4.2);
+}
+function bossFire(b) {
+  const dir = norm3(sub3(player.pos, b.pos));
+  switch (b.kind) {
+    case 'octopus': // веер чернильных шаров
+      for (let k = -1; k <= 1; k++) fireSpread(b, dir, k * 0.32, 8, RGB.dmag);
+      break;
+    case 'crab': // залп камней
+      for (let k = -1; k <= 1; k++) fireSpread(b, dir, k * 0.28, 9, RGB.sand);
+      break;
+    case 'puffer': // иглы во все стороны по горизонтали
+      for (let i = 0; i < 8; i++) {
+        const a = b.yaw + i * Math.PI / 4;
+        addShot('orb', b.pos, [Math.sin(a) * 9, 0.6, Math.cos(a) * 9], RGB.yel, 0.38, 3.4);
+      }
+      break;
+    case 'jelly': // расширяющееся электрическое кольцо
+      addShot('ring', b.pos, null, RGB.cyan, 1, 0.9);
+      break;
+    case 'squid': // плотный веер чернил
+      for (let k = -2; k <= 2; k++) fireSpread(b, dir, k * 0.24, 8.5, RGB.dblue);
+      break;
+    case 'angler': // светящиеся шары
+      for (let k = -1; k <= 1; k++) fireSpread(b, dir, k * 0.22, 11, RGB.yel);
+      break;
+  }
+  sfxBossShot();
+}
+
+function updateShots(dt) {
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const s = shots[i];
+    s.t += dt;
+    if (s.kind === 'ring') {
+      s.r = 1 + s.t * 11;
+      const dx = player.pos[0] - s.pos[0], dz = player.pos[2] - s.pos[2];
+      const dh = Math.hypot(dx, dz), dy = Math.abs(player.pos[1] - s.pos[1]);
+      if (!s.hit && Math.abs(dh - s.r) < 1.2 && dy < 2.3) { s.hit = true; hurtPlayer(1); }
+    } else {
+      s.pos[0] += s.vel[0] * dt;
+      s.pos[1] += s.vel[1] * dt;
+      s.pos[2] += s.vel[2] * dt;
+      if (dist3(s.pos, player.pos) < 0.7 + s.r + 0.5) { hurtPlayer(1); s.t = s.life; }
+    }
+    if (s.t >= s.life || Math.abs(s.pos[0]) > HALF || Math.abs(s.pos[2]) > HALF || s.pos[1] > WATER_Y + 1) {
+      shots.splice(i, 1);
+    }
   }
 }
 
@@ -1421,8 +1720,32 @@ function render() {
   /* статический мир */
   if (staticMesh) draw(staticMesh, mIdent(), null);
 
+  /* столбы света с поверхности: три вложенных слоя дают мягкий ступенчатый край */
+  for (const r of rays) {
+    const sway = Math.sin(game.time * 0.25 + r.ph);
+    const a0 = r.a * (0.7 + 0.3 * Math.sin(game.time * 0.6 + r.ph));
+    for (let layer = 0; layer < 3; layer++) {
+      const wk = [1, 0.55, 0.25][layer];
+      const ak = [0.28, 0.45, 0.65][layer];
+      const rm = mMul(mTrans(r.x + sway * (1.4 - layer * 0.3), 0, r.z),
+        mMul(mRotY(r.rot + sway * 0.12), mMul(mRotZ(r.tilt + sway * 0.04), mScale(r.w * wk, WATER_Y + 0.5, 1))));
+      draw(M.ray, rm, RGB.cyan, a0 * ak);
+    }
+  }
+
   /* корабль (уровень 5) */
   for (const s of shipwreck) draw(s.mesh, s.mtx, s.col);
+
+  /* маячки над сундуками: луч вверх и пульсирующее кольцо — видно издалека */
+  for (const tr of treasures) {
+    if (tr.taken) continue;
+    const pulse = 0.5 + 0.5 * Math.sin(game.time * 2.4 + tr.bob);
+    const bh = 8 + 2 * pulse;
+    draw(M.cyl, mMul(mTrans(tr.pos[0], tr.pos[1] + bh / 2, tr.pos[2]), mScale(1.0, bh, 1.0)),
+      RGB.yel, 0.09 + 0.06 * pulse);
+    draw(M.ring, mMul(mTrans(tr.pos[0], tr.pos[1] + 0.05, tr.pos[2]), mScale(2.4 + pulse * 0.9, 1, 2.4 + pulse * 0.9)),
+      RGB.yel, 0.3 + 0.35 * pulse);
+  }
 
   /* сундуки */
   for (const tr of treasures) {
@@ -1461,10 +1784,10 @@ function render() {
     else drawParts(modelAngler(e.t, col, e.size, RGB.yel), m);
   }
 
-  /* босс */
+  /* босс (перед залпом мигает жёлтым — предупреждение игроку) */
   if (boss) {
-    const flash = boss.hitT > 0;
-    const col = flash ? RGB.white : boss.col;
+    let col = boss.hitT > 0 ? RGB.white : boss.col;
+    if (boss.tele > 0 && ((game.time * 22) | 0) % 2 === 0) col = RGB.yel;
     const m = mMul(mTrans(boss.pos[0], boss.pos[1], boss.pos[2]), mRotY(boss.yaw));
     switch (boss.kind) {
       case 'shark': drawParts(modelShark(boss.t, col, boss.size), m); break;
@@ -1478,12 +1801,30 @@ function render() {
     }
   }
 
-  /* герой (мерцает при неуязвимости) */
+  /* снаряды боссов */
+  for (const s of shots) {
+    if (s.kind === 'ring') {
+      const k = s.t / s.life;
+      draw(M.ring, mMul(mTrans(s.pos[0], s.pos[1], s.pos[2]), mScale(s.r, 1, s.r)), s.col, 0.8 * (1 - k));
+    } else {
+      const pulse = 1 + Math.sin(s.t * 16) * 0.12;
+      draw(M.sphere, mMul(mTrans(s.pos[0], s.pos[1], s.pos[2]), mScale(s.r * 2 * pulse, s.r * 2 * pulse, s.r * 2 * pulse)), s.col);
+      draw(M.sphere, mMul(mTrans(s.pos[0], s.pos[1] + s.r * 0.2, s.pos[2]), mScale(s.r * 0.9, s.r * 0.9, s.r * 0.9)), RGB.white);
+    }
+  }
+
+  /* русалка (мерцает при неуязвимости) */
   const visible = player.inv <= 0 || ((game.time * 12) | 0) % 2 === 0;
   if (visible && game.state !== 'title') {
     const swing = player.swingT > 0 ? Math.min(1, player.swingT / 0.35) : 0;
-    const m = mMul(mTrans(player.pos[0], player.pos[1], player.pos[2]), mRotY(player.yaw));
-    drawParts(modelDiver(game.time, swing), m);
+    const speedNow = Math.hypot(player.vel[0], player.vel[1], player.vel[2]);
+    const move = Math.min(1, speedNow / 6);     // сила анимации хвоста и волос
+    const pitch = -player.vel[1] * 0.035;       // всплывает — корпус чуть откидывается назад
+    const roll = (player.bank || 0) * 0.3;      // кренится в поворот
+    const bob = Math.sin(game.time * 1.9) * 0.07 * (1 - move * 0.6); // мягкое покачивание на месте
+    const m = mMul(mTrans(player.pos[0], player.pos[1] + bob, player.pos[2]),
+      mMul(mRotY(player.yaw), mMul(mRotX(pitch), mRotZ(roll))));
+    drawParts(modelMermaid(game.time, swing, move), m);
     /* волна удара меча */
     if (slashWave) {
       const k = slashWave.t / 0.25;
@@ -1492,9 +1833,13 @@ function render() {
     }
   }
 
-  /* пузыри */
+  /* пузыри: окружающие и след героини */
   for (const b of bubbles) {
     draw(M.sphere, mMul(mTrans(b.pos[0], b.pos[1], b.pos[2]), mScale(b.s, b.s, b.s)), RGB.white, 0.5);
+  }
+  for (const b of trail) {
+    const a = Math.min(1, b.t * 1.4) * 0.6;
+    draw(M.sphere, mMul(mTrans(b.pos[0], b.pos[1], b.pos[2]), mScale(b.s, b.s, b.s)), RGB.cyan, a);
   }
   /* частицы */
   for (const p of particles) {
@@ -1533,12 +1878,13 @@ function drawHUD() {
   hcx.fillStyle = P.cyan;
   hcx.fillRect(0, HUD_H, W, 1);
 
-  /* сердца */
-  for (let i = 0; i < game.lives; i++) {
+  /* сердца (не больше пяти — выше лимит жизней всё равно не поднимается) */
+  const hpShow = Math.min(game.lives, 5);
+  for (let i = 0; i < hpShow; i++) {
     drawText('♥', 4 + i * 9, 4, P.red, 1);
   }
   const L = LEVELS[game.level];
-  drawText('ГЛ.' + (game.level + 1) + ' ' + L.name, 4 + Math.max(game.lives, 3) * 9 + 6, 5, P.cyan, 1);
+  drawText('ГЛ.' + (game.level + 1) + ' ' + L.name, 4 + Math.max(hpShow, 3) * 9 + 6, 5, P.cyan, 1);
   const s = String(game.score).padStart(6, '0');
   drawText(s, W - textWidth(s, 1) - 4, 5, P.yel, 1);
 
@@ -1555,25 +1901,32 @@ function drawHUD() {
     hcx.fillStyle = P.red; hcx.fillRect(bx, by, Math.max(0, bw * boss.hp / boss.maxHp), 5);
   }
 
+  /* компас на ближайшее сокровище (или на босса) */
+  if (game.state === 'play') drawCompass();
+
   /* сообщение по центру */
   if (msg) {
     drawTextC(msg.text, H / 2 - 30, msg.col, 1);
   }
 
   if (game.state === 'intro') {
-    hcx.fillStyle = 'rgba(0,0,30,0.55)';
+    hcx.fillStyle = 'rgba(0,0,30,0.62)';
     hcx.fillRect(0, 0, W, H);
-    drawTextC('ГЛАВА ' + (game.level + 1), 60, P.lgrey, 1);
-    drawTextC(L.name, 76, P.cyan, 2);
-    drawTextC('СОБЕРИ ' + L.treasures + ' СОКРОВИЩ', 104, P.yel, 1);
-    drawTextC('И ПОБЕДИ БОССА', 118, P.red, 1);
-    drawTextC(IS_TOUCH ? 'КАСАНИЕ — НАЧАТЬ' : 'ПРОБЕЛ / A — НАЧАТЬ', 136, P.lgrey, 1);
+    drawTextC('ГЛАВА ' + (game.level + 1), 48, P.lgrey, 1);
+    drawTextC(L.name, 64, P.cyan, 2);
+    drawTextC('СОБЕРИ ' + L.treasures + ' СОКРОВИЩ', 94, P.yel, 1);
+    drawTextC('БОСС: ' + L.bossName, 108, P.red, 1);
+    drawTextC('КОМПАС ВНИЗУ СПРАВА — К БЛИЖАЙШЕМУ СУНДУКУ', 124, P.lgrey, 1);
+    if (((game.time * 2) | 0) % 2 === 0) {
+      drawTextC(IS_TOUCH ? 'КАСАНИЕ — НАЧАТЬ' : 'ПРОБЕЛ / A — НАЧАТЬ', 146, P.white, 1);
+    }
   }
   if (game.state === 'pause') {
     hcx.fillStyle = 'rgba(0,0,30,0.6)';
     hcx.fillRect(0, 0, W, H);
     drawTextC('ПАУЗА', 80, P.white, 2);
     drawTextC(IS_TOUCH ? 'II — ПРОДОЛЖИТЬ' : 'P / START — ПРОДОЛЖИТЬ', 104, P.lgrey, 1);
+    drawTextC(muted ? 'M — ЗВУК ВКЛ' : 'M — ЗВУК ВЫКЛ', 120, P.lgrey, 1);
   }
   if (game.state === 'cleared') {
     hcx.fillStyle = 'rgba(0,20,40,0.55)';
@@ -1581,36 +1934,107 @@ function drawHUD() {
     drawTextC('ГЛАВА ПРОЙДЕНА!', 70, P.green, 2);
     drawTextC('+' + 1000, 96, P.yel, 1);
   }
+
+  /* красная вспышка при ранении */
+  if (hurtFlash > 0 && game.state === 'play') {
+    const a = hurtFlash / 0.45;
+    hcx.fillStyle = 'rgba(255,0,0,' + (0.16 * a).toFixed(3) + ')';
+    hcx.fillRect(0, 0, W, H);
+    hcx.strokeStyle = 'rgba(255,60,60,' + (0.85 * a).toFixed(3) + ')';
+    hcx.lineWidth = 4;
+    hcx.strokeRect(2, 2, W - 4, H - 4);
+  }
+}
+
+/* ближайшая цель: босс, если он на арене, иначе нетронутый сундук */
+function nearestObjective() {
+  if (boss) return { pos: boss.pos, col: P.red, boss: true };
+  let best = null, bd = Infinity;
+  for (const tr of treasures) {
+    if (tr.taken) continue;
+    const d = dist3(player.pos, tr.pos);
+    if (d < bd) { bd = d; best = tr; }
+  }
+  return best ? { pos: best.pos, col: P.yel, boss: false } : null;
+}
+
+/* компас в правом нижнем углу: стрелка смотрит на цель относительно курса */
+function drawCompass() {
+  const obj = nearestObjective();
+  if (!obj) return;
+  const cx = W - 18, cy = H - 18;
+  const dx = obj.pos[0] - player.pos[0], dz = obj.pos[2] - player.pos[2];
+  const dist = Math.round(Math.hypot(dx, dz, obj.pos[1] - player.pos[1]));
+  /* циферблат */
+  hcx.fillStyle = 'rgba(0,0,20,0.72)';
+  hcx.beginPath(); hcx.arc(cx, cy, 12, 0, Math.PI * 2); hcx.fill();
+  hcx.strokeStyle = P.dcyan; hcx.lineWidth = 1;
+  hcx.beginPath(); hcx.arc(cx, cy, 12, 0, Math.PI * 2); hcx.stroke();
+  /* стрелка: rot = 0 — цель прямо по курсу */
+  const rot = player.yaw - Math.atan2(dx, dz);
+  hcx.save();
+  hcx.translate(cx, cy); hcx.rotate(rot);
+  hcx.fillStyle = obj.col;
+  hcx.beginPath();
+  hcx.moveTo(0, -9); hcx.lineTo(6, 6); hcx.lineTo(0, 3); hcx.lineTo(-6, 6);
+  hcx.closePath(); hcx.fill();
+  if (obj.boss) {
+    hcx.fillStyle = P.white;
+    hcx.beginPath(); hcx.arc(0, 0, 2, 0, Math.PI * 2); hcx.fill();
+  }
+  hcx.restore();
+  /* дистанция до цели */
+  const txt = String(dist);
+  const tw = textWidth(txt, 1);
+  hcx.fillStyle = 'rgba(0,0,20,0.62)';
+  hcx.fillRect(cx - 16 - tw, H - 23, tw + 5, 10);
+  drawText(txt, cx - 14 - tw, H - 21, obj.col, 1);
 }
 
 function drawTitle() {
-  /* радужный заголовок */
+  /* мягкие затемнения сверху и снизу — текст читается на любом фоне рифа */
+  const topGrad = hcx.createLinearGradient(0, 0, 0, 122);
+  topGrad.addColorStop(0, 'rgba(0,0,25,0.78)');
+  topGrad.addColorStop(0.7, 'rgba(0,0,25,0.42)');
+  topGrad.addColorStop(1, 'rgba(0,0,25,0)');
+  hcx.fillStyle = topGrad;
+  hcx.fillRect(0, 0, W, 122);
+  const botGrad = hcx.createLinearGradient(0, 116, 0, H);
+  botGrad.addColorStop(0, 'rgba(0,0,25,0)');
+  botGrad.addColorStop(0.28, 'rgba(0,0,25,0.62)');
+  botGrad.addColorStop(1, 'rgba(0,0,25,0.86)');
+  hcx.fillStyle = botGrad;
+  hcx.fillRect(0, 116, W, H - 116);
+  /* радужный заголовок с тенью */
   const cols = [P.red, P.yel, P.green, P.cyan, P.mag, P.white];
   const t1 = 'ПОДВОДНЫЙ';
   const t2 = 'МИР';
   let x1 = Math.round((W - textWidth(t1, 3)) / 2);
   for (let i = 0; i < t1.length; i++) {
-    const yy = 30 + Math.sin(titleT * 3 + i * 0.5) * 4;
+    const yy = 28 + Math.sin(titleT * 3 + i * 0.5) * 4;
+    drawText(t1[i], x1 + 2, yy + 3, P.black, 3);
     drawText(t1[i], x1, yy, cols[i % cols.length], 3);
     x1 += 18;
   }
   let x2 = Math.round((W - textWidth(t2, 3)) / 2);
   for (let i = 0; i < t2.length; i++) {
-    const yy = 62 + Math.sin(titleT * 3 + i * 0.5 + 1) * 4;
+    const yy = 60 + Math.sin(titleT * 3 + i * 0.5 + 1) * 4;
+    drawText(t2[i], x2 + 2, yy + 3, P.black, 3);
     drawText(t2[i], x2, yy, cols[(i + 3) % cols.length], 3);
     x2 += 18;
   }
-  drawTextC('8 ГЛАВ · КОРАЛЛЫ · СОКРОВИЩА · 8 БОССОВ', 100, P.cyan, 1);
+  drawTextC('8 ГЛАВ · КОРАЛЛЫ · СОКРОВИЩА · 8 БОССОВ', 98, P.cyan, 1);
+  if (record > 0) drawTextC('РЕКОРД ' + String(record).padStart(6, '0'), 110, P.yel, 1);
   if (((titleT * 2) | 0) % 2 === 0) drawTextC(IS_TOUCH ? 'КАСАНИЕ — СТАРТ' : 'ПРОБЕЛ / A / КЛИК — СТАРТ', 126, P.white, 1);
   if (IS_TOUCH) {
     drawTextC('КРЕСТОВИНА — ПЛЫТЬ И ПОВОРОТ', 142, P.lgrey, 1);
     drawTextC('A — МЕЧ · B/Y — ВВЕРХ/ВНИЗ · II — ПАУЗА', 154, P.lgrey, 1);
   } else {
-    drawTextC('W/S — ВПЕРЁД/НАЗАД · A/D — ПОВОРОТ', 142, P.lgrey, 1);
-    drawTextC('SHIFT — ВВЕРХ · CTRL — ВНИЗ · ПРОБЕЛ — МЕЧ', 154, P.lgrey, 1);
+    drawTextC('W/S — ХОД · A/D — ПОВОРОТ · ПРОБЕЛ — МЕЧ', 142, P.lgrey, 1);
+    drawTextC('SHIFT/CTRL — ГЛУБИНА · M — ЗВУК ' + (muted ? 'ВЫКЛ' : 'ВКЛ'), 154, P.lgrey, 1);
   }
   drawTextC('ГЕЙМПАД: СТИК — ПЛАВАТЬ · A — МЕЧ', 168, P.lgrey, 1);
-  drawTextC('RT/LT — ВЕРХ/ВНИЗ · START — ПАУЗА', 180, P.lgrey, 1);
+  drawTextC('RT/LT — ГЛУБИНА · START — ПАУЗА', 180, P.lgrey, 1);
   /* рыбки на титуле — пикселями на HUD-канвасе */
   for (let i = 0; i < 5; i++) {
     const a = titleT * (0.5 + i * 0.2) + i * 1.3;
@@ -1628,24 +2052,34 @@ function c2name(rgb) {
 }
 
 function drawGameOver() {
-  hcx.fillStyle = 'rgba(40,0,0,0.6)';
+  hcx.fillStyle = 'rgba(40,0,0,0.64)';
   hcx.fillRect(0, 0, W, H);
-  drawTextC('ИГРА ОКОНЧЕНА', 70, P.red, 2);
+  drawTextC('ИГРА ОКОНЧЕНА', 62, P.red, 2);
   const s = String(game.score).padStart(6, '0');
-  drawTextC('ОЧКИ ' + s, 96, P.yel, 1);
-  if (((game.time * 2) | 0) % 2 === 0) drawTextC(IS_TOUCH ? 'КАСАНИЕ — В МЕНЮ' : 'КЛИК / A / START — В МЕНЮ', 124, P.white, 1);
+  drawTextC('ОЧКИ ' + s, 90, P.yel, 1);
+  if (newRecord) {
+    drawTextC('НОВЫЙ РЕКОРД!', 106, ((game.time * 4) | 0) % 2 === 0 ? P.green : P.yel, 1);
+  } else {
+    drawTextC('РЕКОРД ' + String(record).padStart(6, '0'), 106, P.cyan, 1);
+  }
+  if (((game.time * 2) | 0) % 2 === 0) drawTextC(IS_TOUCH ? 'КАСАНИЕ — В МЕНЮ' : 'ПРОБЕЛ / КЛИК / A — В МЕНЮ', 136, P.white, 1);
 }
 
 function drawVictory() {
-  hcx.fillStyle = 'rgba(0,20,40,0.6)';
+  hcx.fillStyle = 'rgba(0,20,40,0.66)';
   hcx.fillRect(0, 0, W, H);
   const cols = [P.yel, P.green, P.cyan, P.mag];
-  drawTextC('ПОДВОДНЫЙ МИР', 56, P.cyan, 2);
-  drawTextC('ПРОЙДЕН!', 78, cols[((game.time * 3) | 0) % cols.length], 2);
+  drawTextC('ПОДВОДНЫЙ МИР', 48, P.cyan, 2);
+  drawTextC('ПРОЙДЕН!', 70, cols[((game.time * 3) | 0) % cols.length], 2);
   const s = String(game.score).padStart(6, '0');
-  drawTextC('ОЧКИ ' + s, 106, P.yel, 1);
-  drawTextC('ВЛАДЫКА ГЛУБИН ПОВЕРЖЕН', 122, P.green, 1);
-  if (((game.time * 2) | 0) % 2 === 0) drawTextC(IS_TOUCH ? 'КАСАНИЕ — В МЕНЮ' : 'КЛИК / A / START — В МЕНЮ', 146, P.white, 1);
+  drawTextC('ОЧКИ ' + s, 96, P.yel, 1);
+  if (newRecord) {
+    drawTextC('НОВЫЙ РЕКОРД!', 110, ((game.time * 4) | 0) % 2 === 0 ? P.green : P.yel, 1);
+  } else {
+    drawTextC('РЕКОРД ' + String(record).padStart(6, '0'), 110, P.cyan, 1);
+  }
+  drawTextC('ВЛАДЫКА ГЛУБИН ПОВЕРЖЕН', 126, P.green, 1);
+  if (((game.time * 2) | 0) % 2 === 0) drawTextC(IS_TOUCH ? 'КАСАНИЕ — В МЕНЮ' : 'ПРОБЕЛ / КЛИК / A — В МЕНЮ', 148, P.white, 1);
 }
 
 /* ── главный цикл ────────────────────────────────────────────── */
@@ -1681,6 +2115,10 @@ window.__test = {
       enemies: enemies.length,
       fishes: fishes.length,
       shipwreck: shipwreck.length,
+      shots: shots.length,
+      trail: trail.length,
+      rays: rays.length,
+      record, newRecord, muted,
       playerPos: player.pos.slice(),
       yaw: player.yaw,
       swing: player.swingT,
@@ -1708,6 +2146,18 @@ window.__test = {
     player.pos[1] = boss.pos[1];
     player.pos[2] = boss.pos[2] + dz / d * 2.5;
     player.yaw = Math.atan2(boss.pos[0] - player.pos[0], boss.pos[2] - player.pos[2]);
+    return true;
+  },
+  /* ставит героя в 2.5 юнитах от врага № i лицом к нему — для проверки «враг погибает» */
+  warpToEnemy(i) {
+    const e = enemies[i];
+    if (!e) return false;
+    const dx = player.pos[0] - e.pos[0], dz = player.pos[2] - e.pos[2];
+    const d = Math.hypot(dx, dz) || 1;
+    player.pos[0] = e.pos[0] + dx / d * 2.5;
+    player.pos[1] = e.pos[1];
+    player.pos[2] = e.pos[2] + dz / d * 2.5;
+    player.yaw = Math.atan2(e.pos[0] - player.pos[0], e.pos[2] - player.pos[2]);
     return true;
   },
   setLevel(n) { startLevel(n); game.state = 'play'; },
