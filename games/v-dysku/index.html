@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Баскетбол Деда Мороза</title>
+<link rel="icon" href="data:,">
+<style>
+  html,body{margin:0;height:100%;background:#05071c;overflow:hidden}
+  body{display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+  #wrap{position:relative}
+  canvas{display:block;background:#05071c;cursor:pointer;touch-action:none;
+    image-rendering:pixelated;image-rendering:crisp-edges}
+  .scan{position:absolute;inset:0;pointer-events:none;
+    background:repeating-linear-gradient(0deg,rgba(0,0,0,.24) 0 1px,transparent 1px 3px)}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c"></canvas>
+  <div class="scan"></div>
+</div>
+<script>
+/* Единый сенсорный геймпад каталога (web/js/touchpad.js): игра описывает
+   только соответствие кнопок клавишам. A — главное действие (бросок/руки),
+   B — перехват/блок/финт, крестовина — восемь направлений по площадке. */
+window.RETRO_PAD = {
+  accent: '#ff8c2e',
+  p1: {
+    dpad: { n: ['ArrowUp'], s: ['ArrowDown'], w: ['ArrowLeft'], e: ['ArrowRight'] },
+    ab: {
+      a: { codes: ['Space'], label: '●', aria: 'Бросок или руки вверх' },
+      b: { codes: ['KeyF'], label: '✋', aria: 'Перехват, блок или финт' },
+    },
+  },
+  start: { codes: ['KeyP'] },
+  select: { codes: ['Enter'] },
+  players: 1,
+};
+</script>
+<script src="../../js/touchpad.js"></script>
+<script src="levels.js"></script>
+<script src="audio.js"></script>
+<script src="draw.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
