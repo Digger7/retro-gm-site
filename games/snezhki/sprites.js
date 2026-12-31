@@ -519,55 +519,429 @@ function den(x, y, t, hot) {
   }
 }
 
-/* ── БОССЫ: крупные, каждый со своим силуэтом ───────────────── */
-function boss(x, y, kind, b) {
-  const o = { hurt: b.hurtT, angry: true, fat: true, crown: true };
-  const face = b.face;
-  switch (kind) {
-    case 'alpha':
-      quadruped(x, y, face, 34, 22, '#4a5a80', '#a8c0e0', '#5c6c94', '#2f3c5c', b.anim, o);
-      R(x - 4, y - 30, 8, 4, '#8c1f2c');           // ошейник
-      dot(x - 1, y - 31, '#ffd98a');
-      break;
-    case 'thief':
-      quadruped(x, y, face, 30, 18, '#e8791f', '#ffe8c0', '#f08a30', '#8c3c08', b.anim,
-        { hurt: b.hurtT, carry: b.stole > 0, bushy: true, angry: true });
-      R(x - 6, y - 26, 12, 4, '#2a2a4a'); R(x - 6, y - 23, 12, 2, '#c8503c');  // маскировка
-      break;
-    case 'mason': case 'crusher':
-      troll(x, y, face, b.anim, kind === 'crusher' ? 'frost' : 'troll', { hurt: b.hurtT, throwT: b.throwT });
-      R(x - 14, y - 34, 28, 4, '#8c8ca8');
-      R(x - 16, y - 40, 6, 8, '#a8a8c8'); R(x + 10, y - 40, 6, 8, '#a8a8c8');
-      break;
-    case 'fang':
-      quadruped(x, y, face, 36, 24, '#8fa8d0', '#eaf4ff', '#a8c0e8', '#5c7caa', b.anim,
-        { hurt: b.hurtT, angry: true, fat: true, shield: b.breath > 0 });
-      for (let i = 0; i < 4; i++) R(x + (face === 3 ? -20 : 16), y - 18 + i * 3, 4, 2, '#eafcff');
-      break;
-    case 'mirror':
-      vixen(x, y, face, b.anim, { hurt: b.hurtT, angry: true, crown: true }, 1);
-      R(x - 8, y - 24, 16, 5, '#c850a8');
-      R(x - 8, y - 24, 16, 1, '#ffd0f0');
-      break;
-    case 'shamanb':
-      troll(x, y, face, b.anim, 'shaman', { hurt: b.hurtT, throwT: b.throwT });
-      R(x - 10, y - 34, 20, 3, '#ffd98a');
-      R(x - 13, y - 40, 3, 10, '#c8a04b');                 // посох
-      R(x - 15, y - 44, 7, 5, '#9fe8ff');
-      break;
-    case 'lord': {
-      /* Владыка Буранов: тролль в короне из сосулек, вихрь снега */
-      troll(x, y, face, b.anim, 'frost', { hurt: b.hurtT, throwT: b.throwT });
-      cx.globalAlpha = 0.35;
-      for (let i = 0; i < 6; i++) {
-        const a = b.t * 2 + i;
-        R(x + Math.cos(a) * 26 - 1, y - 20 + Math.sin(a) * 14, 4, 4, '#eafcff');
+/* ── БОССЫ ───────────────────────────────────────────────────────
+   Рисуются арт-пикселями (S экранных точек на клетку) и только
+   целыми прямоугольниками: раньше босс проходил через cx.scale(),
+   границы смазывались, а силуэт оставался кирпичом с оторванными от
+   тела планками. Сетка: gx — вперёд по направлению взгляда, gy —
+   вверх от земли (0 = линия валенок). */
+
+const BOSS_ART = {
+  alpha:   { S: 2, w: 34, h: 26 },
+  thief:   { S: 2, w: 32, h: 27 },
+  mason:   { S: 2, w: 28, h: 29 },
+  fang:    { S: 2, w: 36, h: 27 },
+  mirror:  { S: 2, w: 32, h: 27 },
+  crusher: { S: 2, w: 29, h: 32 },
+  shamanb: { S: 2, w: 27, h: 31 },
+  lord:    { S: 3, w: 26, h: 31 },
+};
+function bossBox(kind) {
+  const a = BOSS_ART[kind] || BOSS_ART.alpha;
+  return { w: a.w * a.S, h: a.h * a.S };
+}
+
+/* кадр арт-сетки: put — прямоугольник, ell — «скруглённый» блок
+   строками, spike — ступенчатый треугольник остриём вверх */
+function artFrame(x, y, S, dir) {
+  const X = Math.round(x), GY = Math.round(y);
+  let Y = GY;
+  const A = {
+    S: S, dir: dir,
+    lift: function (dy) { Y += dy; },
+    put: function (gx, gy, gw, gh, c) {
+      const l = dir > 0 ? X + gx * S : X - (gx + gw) * S;
+      cx.fillStyle = c;
+      cx.fillRect(l, Y + gy * S, gw * S, gh * S);
+    },
+    ell: function (gx, gy, rx, ry, c) {
+      for (let j = -ry; j < ry; j++) {
+        const k = 1 - (j * j) / (ry * ry);
+        const hw = Math.round(rx * (k > 0 ? Math.sqrt(k) : 0));
+        if (hw > 0) A.put(gx - hw, gy + j, hw * 2, 1, c);
       }
-      cx.globalAlpha = 1;
-      for (let i = 0; i < 5; i++) R(x - 14 + i * 6, y - 36 - (i % 2) * 4, 4, 8, '#bfe8ff');
-      R(x - 15, y - 30, 30, 4, '#ffd98a');
-      break;
+    },
+    spike: function (gx, gy, w, h, c) {
+      for (let j = 0; j < h; j++) {
+        let hw = Math.round((w / 2) * (1 - j / h));
+        if (hw < 1) hw = 1;
+        A.put(gx - hw, gy - j - 1, hw * 2, 1, c);
+      }
+    },
+    /* та же ступенька, но с обводкой: деталь не сливается с соседней */
+    spikeO: function (gx, gy, w, h, c, ink) {
+      A.spike(gx, gy + 1, w + 2, h + 1, ink);
+      A.spike(gx, gy, w, h, c);
+    },
+    shadow: function (rx) {
+      cx.fillStyle = 'rgba(0,0,0,.32)';
+      cx.beginPath();
+      cx.ellipse(X, GY + 1, rx * S, Math.max(3, S * 1.6), 0, 0, 6.283);
+      cx.fill();
+    },
+  };
+  return A;
+}
+
+/* удар снежка выбеливает шкуру, но глаза и металл остаются своими */
+const WASH = {
+  body: '#eef4ff', shade: '#c4d2ec', light: '#ffffff', belly: '#ffffff', head: '#eef4ff',
+  ear: '#c4d2ec', earIn: '#a8bcd8', nose: '#8c9cc0', skin: '#eef4ff', dark: '#c4d2ec',
+  fur: '#ffffff', mane: '#ffffff', jaw: '#ffffff', tailTip: '#ffffff', brow: '#c4d2ec',
+  mouth: '#8c9cc0', coat: '#eef4ff', cloak: '#dce8fa', plate: '#ffffff', wood: '#e8d8bc',
+};
+function pal(o, hurt) {
+  if (!hurt) return o;
+  const r = {};
+  for (const k in o) r[k] = WASH[k] || o[k];
+  return r;
+}
+
+/* пёс: зад, спина, грудь, шея, голова с мордой и ушами, хвосты.
+   Опции: ruff — грива под головой, spikes — гребень по холке,
+   tails — сколько хвостов (веером), tusks — клыки вниз из морды. */
+function canine(A, p) {
+  const L = p.len, R = p.ry, leg = p.leg;
+  const HW = p.headR || 4, HH = p.headH || 4;
+  const HA = p.haunch || 5, HB = p.haunchH || (R - 1);
+  const LW = p.legW || 3;
+  const by = -(leg + R);
+  const step = (Math.floor((p.anim || 0) * 8) % 2) ? 1 : 0;
+  const ink = p.ink || '#161c30';
+  A.shadow(L + 2);
+  /* лапа: столбик в обводке + светлая ступня */
+  function leg4(gx, h, c) {
+    A.put(gx - 1, -leg - 1, LW + 2, h + 2, ink);
+    A.put(gx, -leg, LW, h, c);
+    A.put(gx, -leg + h, LW + 1, 1, p.light);
+  }
+  /* хвосты: сначала общий контур, потом заливка — иначе бусы */
+  const tn = p.tail || 0, fan = p.tails || 1;
+  for (let pass = 0; pass < 2; pass++) {
+    for (let k = 0; k < fan; k++) {
+      const off = (k - (fan - 1) / 2) * 2;
+      for (let i = 0; i < tn; i++) {
+        const f = i / Math.max(1, tn - 1);
+        const rr = Math.max(1, Math.round((p.tailW || 3) * (1 - f * 0.45)));
+        const gx = -L - i, gy = by - 2 - Math.round(f * f * (p.tailRise || 4)) + off;
+        if (pass === 0) A.ell(gx, gy, rr + 1, rr + 1, ink);
+        else A.ell(gx, gy, rr, rr, i > tn - 2 ? (p.tailTip || p.light) : (i > tn - 4 ? p.light : p.body));
+      }
     }
+  }
+  leg4(-L + 1, leg - step, p.shade);
+  leg4(L - 4, leg - 1 - step, p.shade);
+  /* корпус: контур одним проходом, затем слои заливки */
+  A.ell(-L + 2, by + 1, HA + 1, HB + 1, ink);
+  A.ell(L - 2, by + 1, HA + 1, HB + 1, ink);
+  A.ell(0, by, L + 1, R + 1, ink);
+  A.ell(-L + 2, by + 1, HA, HB, p.body);
+  A.ell(L - 2, by + 1, HA, HB, p.body);
+  A.ell(0, by, L, R, p.body);
+  A.ell(0, by + R - 2, L - 3, 2, p.belly);
+  A.ell(-1, by - R + 2, L - 3, 1, p.light);
+  for (let i = 0; i < (p.spikes || 0); i++) {
+    A.spikeO(-L + 3 + i * 2, by - R + 2, 3, 3 - (i % 2), p.light, ink);
+  }
+  /* грива — раньше головы, иначе съест череп */
+  const nx = L + 1, hy = by - (p.headLift || 7);
+  const ny = hy + 4;
+  if (p.ruff) {
+    A.ell(nx - 1, ny - 1, 6, 5, ink);
+    A.ell(nx - 1, ny - 1, 5, 4, p.ruff);
+    for (let i = 0; i < 4; i++) A.spikeO(nx - 5 + i * 3, ny - 3, 3, 3, p.ruff, ink);
+  }
+  A.ell(nx, ny, 5, 5, ink);
+  A.ell(nx, ny, 4, 4, p.body);
+  /* голова и морда */
+  const hx = L + 5;
+  A.ell(hx, hy, HW + 1, HH + 1, ink);
+  A.ell(hx, hy, HW, HH, p.head || p.body);
+  const sn = p.snout || 4;
+  /* морда — сужающийся к носу клин, а не брусок */
+  const mx = hx + HW - 1 + (sn >> 1), rx = (sn >> 1) + 1;
+  A.ell(mx, hy, rx + 1, 3, ink);
+  A.ell(mx, hy, rx, 2, p.head || p.body);
+  A.put(mx - 1, hy + 1, rx, 1, p.jaw || p.belly);
+  A.put(mx + rx, hy - 1, 1, 1, p.nose);
+  /* уши ступенькой; у вожака одно с зарубиной. Основание — на ряд
+     ниже макушки: верхняя строка эллипса пустая, иначе уши «висят» */
+  A.spikeO(hx - 2, hy - HH + 1, 3, p.earH || 5, p.ear, ink);
+  A.spikeO(hx + 1, hy - HH + 1, 3, (p.earH || 5) - (p.torn ? 2 : 0), p.ear, ink);
+  A.put(hx - 2, hy - HH, 1, 2, p.earIn || p.shade);
+  A.put(hx + 1, hy - 1, 2, 1, p.eye);
+  if (p.eyeGlow) A.put(hx + 1, hy - 2, 2, 1, p.eyeGlow);
+  for (let i = 0; i < (p.tusks || 0); i++) {
+    A.put(hx + 2 + i * 2, hy + HH - 1, 1, 2 + (i % 2), p.fangCol || '#ffffff');
+  }
+  leg4(-L + 3, leg - 1 - step, p.body);
+  leg4(L - 6, leg - step, p.body);
+  return { L: L, R: R, leg: leg, by: by, nx: nx, ny: ny, hx: hx, hy: hy, sn: sn, ink: ink, HW: HW, HH: HH };
+}
+
+/* горбун-тролль: колоды-ноги, тяжёлый корпус, голова между плеч */
+function giant(A, p) {
+  const TW = p.tw, TR = p.tr, leg = p.leg;
+  const by = -(leg + TR);
+  const step = (Math.floor((p.anim || 0) * 6) % 2) ? 1 : 0;
+  const ink = p.ink || '#141a2c';
+  A.shadow(TW + 1);
+  /* ноги-колоды */
+  A.put(-TW + 2, -leg - 1, 6, leg + 1, ink);
+  A.put(TW - 8, -leg - 1, 6, leg + 1, ink);
+  A.put(-TW + 3, -leg, 4, leg - step, p.dark);
+  A.put(TW - 7, -leg, 4, leg - 1 - step, p.dark);
+  A.put(-TW + 3, -1 - step, 5, 1, p.skin);
+  A.put(TW - 7, -1 - (1 - step), 5, 1, p.skin);
+  /* корпус горбом: спина выше груди */
+  A.ell(0, by, TW + 1, TR + 1, ink);
+  A.ell(-TW + 2, by - TR + 2, 6, 5, ink);
+  A.ell(TW - 2, by - TR + 2, 6, 5, ink);
+  A.ell(0, by, TW, TR, p.skin);
+  A.ell(-TW + 2, by - TR + 2, 5, 4, p.skin);
+  A.ell(TW - 2, by - TR + 2, 5, 4, p.skin);
+  A.ell(2, by + TR - 4, TW - 5, 2, p.belly);
+  A.ell(-1, by - TR + 2, TW - 3, 2, p.light);
+  /* голова — после плеч, но с обводкой: иначе утонет в горбе */
+  const hx = 1, hy = by - TR - 2;
+  A.ell(hx, hy, (p.hr || 5) + 1, (p.hr || 5) + 1, ink);
+  A.ell(hx, hy, p.hr || 5, p.hr || 5, p.skin);
+  A.put(hx - 4, hy - 2, 9, 1, p.brow || p.dark);
+  A.put(hx - 3, hy - 1, 2, 1, p.eye);
+  A.put(hx + 2, hy - 1, 2, 1, p.eye);
+  A.put(hx - 3, hy + 2, 7, 1, p.mouth || '#161a2c');
+  A.put(hx - 4, hy, 1, 3, '#ffffff');
+  A.put(hx + 4, hy, 1, 3, '#ffffff');
+  /* руки: дальняя свисает сзади, ближняя держит снаряд */
+  const th = p.throw ? -4 : 0;
+  A.put(-TW - 3, by - TR + 3, 6, 10, ink);
+  A.put(-TW - 2, by - TR + 4, 4, 8, p.dark);
+  A.put(-TW - 4, by + 1, 7, 7, ink);
+  A.put(-TW - 3, by + 2, 5, 5, p.dark);
+  A.put(TW - 2, by - TR + 2 + th, 6, 10, ink);
+  A.put(TW - 1, by - TR + 3 + th, 4, 8, p.skin);
+  A.put(TW - 1, by + th, 8, 8, ink);
+  A.put(TW, by + 1 + th, 6, 6, p.skin);
+  A.put(TW, by + 4 + th, 6, 3, p.dark);
+  return { TW: TW, TR: TR, leg: leg, by: by, hx: hx, hy: hy, ink: ink };
+}
+
+function boss(x, y, kind, b) {
+  const art = BOSS_ART[kind] || BOSS_ART.alpha;
+  const dir = b.face === 3 ? -1 : 1;
+  const A = artFrame(x, y, art.S, dir);
+  const hurt = b.hurtT > 0 && (Math.floor(b.hurtT * 18) % 2 === 0);
+  const t = b.t;
+  A.lift(Math.sin(t * 2.1) > 0 ? -1 : 0);      // дыхание корпуса
+  const anim = b.anim;
+
+  if (kind === 'alpha') {
+    /* ВОЛК-ВОЖАК: серый, в клочьях гривы, с ошейником и зарубиной на ухе */
+    const p = pal({
+      anim: anim, len: 8, ry: 5, leg: 5, snout: 5, earH: 5, torn: 1, headLift: 8,
+      headR: 5, headH: 4, legW: 4, haunch: 4, haunchH: 4,
+      body: '#55668a', shade: '#38466a', light: '#8ea3c8', belly: '#a3b8d6',
+      head: '#5f7296', ear: '#2c3752', earIn: '#8a6272', nose: '#12161f',
+      eye: '#ffd24a', tail: 6, tailW: 3, tailRise: 3, tailTip: '#2a3554',
+      ruff: '#3d4c70', ink: '#141a2c',
+    }, hurt);
+    const g = canine(A, p);
+    /* клочья шерсти на холке — силуэт не овальный кирпич */
+    for (let i = 0; i < 3; i++) A.spikeO(-4 + i * 3, g.by - g.R + 1, 3, 3, p.ruff, g.ink);
+    /* ошейник вожака: полоса поперёк шеи и бляха */
+    A.put(g.nx - 3, g.hy + g.HH - 1, 7, 3, hurt ? '#e8d8bc' : '#8c1f2c');
+    A.put(g.nx - 3, g.hy + g.HH - 1, 7, 1, hurt ? '#ffffff' : '#b83a48');
+    A.put(g.nx, g.hy + g.HH, 2, 2, '#ffd98a');
+    /* шрам через морду */
+    A.put(g.hx + 3, g.hy - 3, 1, 4, hurt ? '#c4d2ec' : '#c8d8f0');
+    return;
+  }
+
+  if (kind === 'thief') {
+    /* ЛИСА-РАЗБОЙНИЦА: маска, веер рыжих хвостов и мешок украденного */
+    const p = pal({
+      anim: anim, len: 7, ry: 5, leg: 5, snout: 4, earH: 4, headLift: 7,
+      headR: 4, headH: 4, legW: 3, haunch: 4, haunchH: 4,
+      body: '#e07a24', shade: '#a4501a', light: '#ffb45c', belly: '#ffd9a0',
+      head: '#ea862e', ear: '#2f2038', earIn: '#ffb0d8', nose: '#2a1820',
+      eye: '#ffe89a', tail: 8, tailW: 5, tailRise: 6, tailTip: '#fff6e0',
+      ink: '#2a1408',
+    }, hurt);
+    const g = canine(A, p);
+    /* чёрная маска через глаза */
+    A.put(g.hx - 3, g.hy - 2, 7, 2, hurt ? '#c4d2ec' : '#241826');
+    A.put(g.hx + 1, g.hy - 1, 2, 1, p.eye);
+    /* мешок за спиной — растёт по мере кражи */
+    const n = Math.min(3, b.stole || 0);
+    A.ell(-1, g.by - g.R - 2 - n, 5 + n, 4 + n, g.ink);
+    A.ell(-1, g.by - g.R - 2 - n, 4 + n, 3 + n, hurt ? '#eef4ff' : '#2f57a8');
+    A.ell(-1, g.by - g.R - 3 - n, 3 + n, 2, hurt ? '#ffffff' : '#4a7bd0');
+    for (let i = 0; i <= n; i++) {
+      A.put(-3 + i * 2, g.by - g.R - 6 - n, 1, 2, '#ffd98a');
+      A.put(-4 + i * 2, g.by - g.R - 7 - n, 3, 1, i % 2 ? '#ff8ca0' : '#7dffb0');
+    }
+    return;
+  }
+
+  if (kind === 'fang') {
+    /* ВОЛК-ХЛАДНОЗУБ: ледяной зверь с гребнем, сосульками-клыками и выдохом */
+    const p = pal({
+      anim: anim, len: 9, ry: 5, leg: 5, snout: 5, earH: 5, headLift: 8,
+      headR: 5, headH: 4, legW: 4, haunch: 5, haunchH: 4,
+      body: '#9db8dd', shade: '#6a89bd', light: '#dceeff', belly: '#c8ddf5',
+      head: '#aec9ea', ear: '#5d7fae', earIn: '#9fe8ff', nose: '#1f3050',
+      eye: '#7ff0ff', eyeGlow: '#ffffff', tail: 8, tailW: 4, tailRise: 5,
+      tailTip: '#ffffff', spikes: 5, tusks: 3, fangCol: '#d6f4ff', ruff: '#c8e4ff',
+      ink: '#1b2c4a',
+    }, hurt);
+    const g = canine(A, p);
+    /* иней на боках — тёмные полосы, иначе туша читается белой плашкой */
+    for (let i = 0; i < 3; i++) A.put(-5 + i * 4, g.by + 1, 2, 2, p.shade);
+    /* выдох морозом из пасти */
+    if (b.breath > 0) {
+      for (let i = 0; i < 5; i++) {
+        A.put(g.hx + 3 + g.sn + i * 2, g.hy + Math.round(Math.sin(t * 9 + i) * 1.5), 2 + i, 1,
+          i % 2 ? '#eafcff' : '#9fe8ff');
+      }
+    }
+    return;
+  }
+
+  if (kind === 'mirror') {
+    /* ЛИСА-КРИВОЗЕРКА: три хвоста, зеркальные полосы, третий глаз-осколок */
+    const p = pal({
+      anim: anim, len: 7, ry: 5, leg: 5, snout: 4, earH: 4, headLift: 7, tails: 3,
+      headR: 4, headH: 4, legW: 3, haunch: 4, haunchH: 4,
+      body: '#f07ab4', shade: '#b44a86', light: '#ffc4e4', belly: '#ffe0f0',
+      head: '#f88cc0', ear: '#8c2f60', earIn: '#ffd0f0', nose: '#3a1830',
+      eye: '#9fe8ff', tail: 8, tailW: 4, tailRise: 5, tailTip: '#fff0f8',
+      ink: '#31122e',
+    }, hurt);
+    const g = canine(A, p);
+    /* зеркальные полосы на боку */
+    for (let i = 0; i < 3; i++) A.put(-4 + i * 3, g.by + i - 1, 2, 3, hurt ? '#ffffff' : '#ffe0f8');
+    /* белая метина на лбу */
+    A.put(g.hx - 1, g.hy - 2, 2, 2, '#fff0f8');
+    /* осколки-обманки кружатся вокруг */
+    for (let i = 0; i < 3; i++) {
+      const a = t * 1.8 + i * 2.1;
+      A.put(Math.round(Math.cos(a) * 11) - 1, g.by - 7 + Math.round(Math.sin(a) * 4), 2, 2,
+        i % 2 ? '#eafcff' : '#ffd0f0');
+    }
+    return;
+  }
+
+  if (kind === 'mason') {
+    /* ТРОЛЛЬ-КОЛОМЫЧЕК: горбун в каменной шапке, с дубиной */
+    const p = pal({
+      anim: anim, tw: 9, tr: 7, leg: 5, hr: 5, throw: b.throwT > 0 ? 1 : 0,
+      skin: '#5f8f52', dark: '#33592c', light: '#93c47c', belly: '#7fb069',
+      eye: '#ffd98a', brow: '#2a4420', mouth: '#1e2c14', ink: '#14260f',
+    }, hurt);
+    const g = giant(A, p);
+    /* каменная шапка-колода с ушами */
+    A.put(g.hx - 7, g.hy - 8, 15, 5, g.ink);
+    A.put(g.hx - 6, g.hy - 7, 13, 3, hurt ? '#ffffff' : '#6f7f9c');
+    A.put(g.hx - 6, g.hy - 7, 13, 1, hurt ? '#ffffff' : '#9fb0cc');
+    A.put(g.hx - 8, g.hy - 5, 3, 5, g.ink);
+    A.put(g.hx - 7, g.hy - 5, 2, 4, hurt ? '#c4d2ec' : '#5b6a86');
+    A.put(g.hx + 6, g.hy - 5, 2, 4, hurt ? '#c4d2ec' : '#5b6a86');
+    A.put(g.hx + 7, g.hy - 5, 3, 5, g.ink);
+    /* дубина: ручка из кулака, каменное ядро сверху */
+    A.put(g.TW + 1, g.by - 12, 4, 13, g.ink);
+    A.put(g.TW + 2, g.by - 11, 2, 12, hurt ? '#eef4ff' : '#6c4a24');
+    A.put(g.TW + 2, g.by - 11, 1, 12, hurt ? '#ffffff' : '#8c6a3c');
+    A.ell(g.TW + 3, g.by - 14, 5, 4, g.ink);
+    A.ell(g.TW + 3, g.by - 14, 4, 3, hurt ? '#ffffff' : '#8c98b4');
+    A.ell(g.TW + 3, g.by - 15, 3, 2, hurt ? '#ffffff' : '#b4c0dc');
+    A.put(g.TW + 2, g.by - 14, 1, 1, '#5b6a86');
+    return;
+  }
+
+  if (kind === 'crusher') {
+    /* ТРОЛЛЬ-КАМЕНОЛОМ: ледяной богатырь в панцире из льдин */
+    const p = pal({
+      anim: anim, tw: 10, tr: 8, leg: 5, hr: 5, throw: b.throwT > 0 ? 1 : 0,
+      skin: '#5f96d8', dark: '#2f5c9c', light: '#bfe8ff', belly: '#8fc4ea',
+      eye: '#ffffff', brow: '#1e3f6c', mouth: '#16304f', ink: '#12294a',
+    }, hurt);
+    const g = giant(A, p);
+    /* наплечники — углами, нагрудная плита со сколами */
+    A.spikeO(-g.TW + 2, g.by - g.TR + 3, 8, 4, p.light, g.ink);
+    A.spikeO(g.TW - 2, g.by - g.TR + 3, 8, 4, p.light, g.ink);
+    A.ell(1, g.by, 6, 5, p.light);
+    A.ell(1, g.by, 5, 4, p.belly);
+    A.put(-1, g.by - 2, 1, 5, p.dark);
+    A.put(4, g.by - 1, 1, 4, p.dark);
+    /* гребень сосулек на макушке */
+    for (let i = 0; i < 3; i++) A.spikeO(g.hx - 3 + i * 3, g.hy - 4, 2, 3 + (i === 1 ? 2 : 0), '#bfe8ff', g.ink);
+    return;
+  }
+
+  if (kind === 'shamanb') {
+    /* ТРОЛЛЬ-ВЕДУН: сутулый колдун в капюшоне, с посохом и костями */
+    const p = pal({
+      anim: anim, tw: 8, tr: 7, leg: 6, hr: 5, throw: b.throwT > 0 ? 1 : 0,
+      skin: '#6c4aa8', dark: '#3c2560', light: '#c58fff', belly: '#a878e0',
+      eye: '#ffd98a', brow: '#2a1848', mouth: '#2a1848', ink: '#1b0f30',
+    }, hurt);
+    const g = giant(A, p);
+    /* капюшон надвинут низко: лицо — тёмная ниша с двумя огоньками */
+    A.ell(g.hx, g.hy - 2, 8, 7, g.ink);
+    A.ell(g.hx, g.hy - 2, 7, 6, hurt ? '#eef4ff' : '#42296c');
+    A.ell(g.hx, g.hy - 3, 6, 4, hurt ? '#ffffff' : '#5a3a90');
+    A.ell(g.hx, g.hy + 1, 4, 3, hurt ? '#c4d2ec' : '#180d2c');
+    A.put(g.hx - 3, g.hy, 2, 2, p.eye);
+    A.put(g.hx + 2, g.hy, 2, 2, p.eye);
+    A.put(g.hx - 7, g.hy - 5, 15, 1, '#ffd98a');
+    /* ожерелье из костей */
+    for (let i = 0; i < 4; i++) A.put(g.hx - 4 + i * 3, g.hy + 5, 2, 2, '#e8ecff');
+    /* посох с ледяным навершием */
+    A.put(g.TW, g.by - 15, 4, 17, g.ink);
+    A.put(g.TW + 1, g.by - 14, 2, 16, hurt ? '#eef4ff' : '#6c4a24');
+    A.ell(g.TW + 2, g.by - 17, 4, 4, g.ink);
+    A.ell(g.TW + 2, g.by - 17, 3, 3, '#9fe8ff');
+    A.ell(g.TW + 2, g.by - 18, 2, 2, '#ffffff');
+    return;
+  }
+
+  /* ВЛАДЫКА БУРАНОВ: самый крупный — плащ, борода, корона из сосулек */
+  const ph = b.phase || 1;
+  const p = pal({
+    anim: anim, tw: 9, tr: 7, leg: 5, hr: 6, throw: b.throwT > 0 ? 1 : 0,
+    skin: '#8fb4e8', dark: '#3f68ac', light: '#dff0ff', belly: '#7fa8d8',
+    eye: '#9fe8ff', brow: '#2c4f88', mouth: '#2c4f88', ink: '#101f3c',
+  }, hurt);
+  const ink = p.ink;
+  const by = -(p.leg + p.tr);
+  /* плащ за спиной — рисуется до тела, иначе съест руки */
+  A.ell(-1, by + 2, p.tw + 4, p.tr + 1, ink);
+  A.ell(-1, by + 2, p.tw + 3, p.tr, hurt ? '#eef4ff' : '#2f5288');
+  A.ell(-1, by + 4, p.tw + 1, p.tr - 2, hurt ? '#ffffff' : '#3f68ac');
+  const g = giant(A, p);
+  /* воротник с меховой опушкой */
+  A.ell(g.hx, g.by - g.TR + 3, g.TW, 3, hurt ? '#ffffff' : '#dce8fa');
+  A.ell(g.hx, g.by - g.TR + 2, g.TW - 2, 2, p.skin);
+  /* лицо: брови и глаза — поверх всего, борода свисает за подбородок */
+  A.put(g.hx - 4, g.hy - 3, 9, 1, hurt ? '#c4d2ec' : '#2c4f88');
+  A.put(g.hx - 3, g.hy - 1, 2, 2, ph >= 3 ? '#ffffff' : p.eye);
+  A.put(g.hx + 2, g.hy - 1, 2, 2, ph >= 3 ? '#ffffff' : p.eye);
+  A.ell(g.hx, g.hy + 6, 4, 4, ink);
+  A.ell(g.hx, g.hy + 6, 3, 3, hurt ? '#ffffff' : '#eaf4ff');
+  A.put(g.hx - 1, g.hy + 9, 2, 2, hurt ? '#ffffff' : '#d6e6ff');
+  A.put(g.hx - 3, g.hy + 2, 7, 1, hurt ? '#ffffff' : '#eaf4ff');
+  /* корона из сосулек: ободок на макушке, иглы растут из него */
+  A.put(g.hx - 7, g.hy - 4, 15, 2, '#ffd98a');
+  A.put(g.hx - 7, g.hy - 4, 15, 1, '#fff6d0');
+  for (let i = 0; i < 5; i++) {
+    A.spikeO(g.hx - 6 + i * 3, g.hy - 4, 2, 3 + (i === 2 ? 2 : (i % 2 ? 1 : 0)), '#bfe8ff', ink);
+  }
+  /* вихрь снега — чем злее, тем плотнее */
+  for (let i = 0; i < 4 + ph; i++) {
+    const a = t * 1.6 + i * (6.283 / (4 + ph));
+    const rx = Math.round(Math.cos(a) * (g.TW + 4));
+    const ry = Math.round(Math.sin(a) * 4);
+    A.put(rx - 1, g.by + ry - 2, 2, 2, i % 2 ? '#eafcff' : '#9fe8ff');
   }
 }
 
@@ -583,7 +957,7 @@ function THEMES_COLORS(name) {
 window.SPR = {
   bind(c) { cx = c; },
   moroz: moroz, snegurochka: snegurochka, wolf: wolf, pup: pup, fox: fox, vixen: vixen,
-  troll: troll, gift: gift, pickup: pickup, tree: tree, den: den, boss: boss,
+  troll: troll, gift: gift, pickup: pickup, tree: tree, den: den, boss: boss, bossBox: bossBox,
   ground: ground, iceTile: iceTile, waterTile: waterTile, obstacle: obstacle,
   house: house, fence: fence, hash: hash,
 };

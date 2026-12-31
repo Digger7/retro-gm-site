@@ -297,32 +297,31 @@ function enemy(x, y, e, th) {
 }
 
 function bossDraw(x, y, b) {
+  const box = SPR.bossBox(b.kind);
+  const yy = y - (b.hop || 0) * 14;
   if (!b.alive) {
     cx.globalAlpha = Math.max(0, b.dieT / 1.6);
     SPR.boss(x, y, b.kind, b);
     cx.globalAlpha = 1;
     return;
   }
+  /* ореол в цвет босса — вместо прежней светящейся планки в воздухе */
+  cx.globalAlpha = 0.3 + 0.14 * Math.sin(b.t * 4);
+  const gr = cx.createRadialGradient(x, yy - box.h * 0.5, 3, x, yy - box.h * 0.5, box.w * 0.68);
+  gr.addColorStop(0, b.def.color);
+  gr.addColorStop(1, b.def.color + '00');
+  cx.fillStyle = gr;
+  cx.fillRect(x - box.w * 0.7, yy - box.h - box.w * 0.2, box.w * 1.4, box.h + box.w * 0.4);
+  cx.globalAlpha = 1;
+  /* заготовка под прыжок/рык: белая вспышка-ореол, а не кирпич поперёк арены */
   if (b.flash > 0) {
-    cx.globalAlpha = 0.5 + 0.4 * Math.sin(b.t * 30);
+    cx.globalAlpha = 0.35 + 0.3 * Math.sin(b.t * 30);
     cx.fillStyle = '#ffffff';
-    cx.fillRect(x - b.def.w / 2 - 2, y - b.def.h - 2, b.def.w + 4, b.def.h + 4);
+    cx.fillRect(Math.round(x - box.w / 2), Math.round(yy - box.h), box.w, box.h);
     cx.globalAlpha = 1;
   }
-  const sc = b.def.scale || 1.5;
-  const yy = y - (b.hop || 0) * 14;
-  cx.save();
-  cx.translate(Math.round(x), Math.round(y));
-  cx.scale(sc, sc);
-  cx.translate(-Math.round(x), -Math.round(y));
   if (b.alpha !== undefined) cx.globalAlpha = b.alpha;
   SPR.boss(x, yy, b.kind, b);
-  cx.restore();
-  cx.globalAlpha = 1;
-  /* венец-свечение по верху силуэта */
-  cx.globalAlpha = 0.3 + 0.18 * Math.sin(b.t * 4);
-  cx.fillStyle = b.def.color;
-  cx.fillRect(x - b.def.w * sc / 2, yy - b.def.h * sc - 2, b.def.w * sc, 2);
   cx.globalAlpha = 1;
 }
 

@@ -48,7 +48,7 @@ const game = {
   sneg: null, snegMeter: 0, boss: null,
   camX: 0, camY: 0, shake: 0, t: 0, dt: 0,
   spawnT: 0, packT: 0, warnT: 0, clearT: 0, introT: 0, finaleT: 0,
-  giftT: 0, blizzardT: 0, slowT: 0, mittsT: 0, bootsT: 0,
+  giftT: 0, bagFullT: 0, blizzardT: 0, slowT: 0, mittsT: 0, bootsT: 0,
   msg: null, flash: 0, clearBonus: 0, bossWarn: null, bossPending: null, newKind: null,
   combo: 0, comboT: 0, kills: 0, totalGifts: 0, bestCombo: 0,
   track: '',
@@ -234,7 +234,7 @@ function loadLevel(li) {
   game.pickups.length = 0; game.parts.length = 0; game.rings.length = 0;
   game.boss = null; game.sneg = null; game.snegMeter = 0;
   game.spawnT = 2.2; game.packT = lv.cfg.pack ? lv.cfg.pack * 0.7 : 0;
-  game.warnT = 0; game.blizzardT = 0; game.slowT = 0; game.giftT = 0;
+  game.warnT = 0; game.blizzardT = 0; game.slowT = 0; game.giftT = 0; game.bagFullT = 0;
   game.mittsT = 0; game.bootsT = 0; game.bossWarn = null; game.bossPending = null;
   game.newKind = newKindOf(li);
 
@@ -552,8 +552,7 @@ function hitHero(src) {
   /* из мешка высыпается до двух подарков — их можно вернуть */
   const drop = Math.min(game.carry, 2);
   for (let i = 0; i < drop; i++) {
-    game.gifts.push({ id: Math.random(), x: clamp(h.x + rnd(-18, 18), TILE + 8, game.lv.px - TILE - 8),
-      y: clamp(h.y + rnd(-14, 14), TILE + 14, game.lv.py - TILE - 8), kind: 'gift', frozen: 0, loose: 1 });
+    dropGift(h.x + rnd(-18, 18), h.y + rnd(-14, 14), 'gift');
   }
   game.carry -= drop;
   if (drop) msg('ПОДАРКИ РАССЫПАЛИСЬ!', 1.4);
@@ -612,7 +611,7 @@ function killEnemy(e) {
   /* лиса роняет украденное */
   if (e.carry) {
     for (let k = 0; k < e.carry; k++) {
-      game.gifts.push({ id: Math.random(), x: e.x + rnd(-12, 12), y: e.y + rnd(-8, 10), kind: 'gift', frozen: 0, loose: 1 });
+      dropGift(e.x + rnd(-12, 12), e.y + rnd(-8, 10), 'gift');
     }
     e.carry = 0;
     msg('ПОДАРОК ВЫПАЛ!', 1.3);
@@ -698,7 +697,7 @@ function hurtBoss(dmg) {
     game.eshots.length = 0;
     /* босс отдаёт всё, что украл */
     for (let i = 0; i < (b.stole || 0); i++) {
-      game.gifts.push({ id: Math.random(), x: b.x + rnd(-30, 30), y: b.y + rnd(-20, 20), kind: 'gift', frozen: 0, loose: 1 });
+      dropGift(b.x + rnd(-30, 30), b.y + rnd(-20, 20), 'gift');
     }
   }
 }
@@ -747,13 +746,48 @@ function updateSneg(dt) {
 }
 
 /* ── подарки, ёлка, прогресс главы ───────────────────────────── */
+
+/* Подарок, высыпавшийся из мешка или выпавший из лисы, падает туда,
+   куда Дед физически дойдёт: тайл проходим, иначе вещь застревает в
+   ёлке/воде навсегда и ещё держит счётчик пополнения (left < 2) —
+   вот она, «иногда некоторые подарки не собираются». */
+function openSpot(x, y) {
+  const lv = game.lv;
+  const c0 = clamp(Math.floor(x / TILE), 1, lv.cols - 2);
+  const r0 = clamp(Math.floor(y / TILE), 1, lv.rows - 2);
+  for (let rad = 0; rad <= 4; rad++) {
+    let best = null, bd = 1e9;
+    for (let dc = -rad; dc <= rad; dc++) {
+      for (let dr = -rad; dr <= rad; dr++) {
+        if (Math.max(Math.abs(dc), Math.abs(dr)) !== rad) continue;
+        const c = c0 + dc, r = r0 + dr;
+        if (c < 1 || r < 1 || c >= lv.cols - 1 || r >= lv.rows - 1) continue;
+        if (!LV.WALK[lv.grid[r][c]]) continue;
+        const d = (c * TILE + 8 - x) ** 2 + (r * TILE + 14 - y) ** 2;
+        if (d < bd) { bd = d; best = { x: c * TILE + 8, y: r * TILE + 14 }; }
+      }
+    }
+    if (best) return best;
+  }
+  return { x: lv.start.c * TILE + 8, y: lv.start.r * TILE + 14 };
+}
+
+function dropGift(x, y, kind) {
+  const s = openSpot(x, y);
+  game.gifts.push({ id: Math.random(), x: s.x, y: s.y, kind: kind || 'gift', frozen: 0, loose: 1 });
+}
+
 function updateLoot(dt) {
   const h = game.hero, lv = game.lv;
+  if (game.bagFullT > 0) game.bagFullT -= dt;
 
   for (let i = game.gifts.length - 1; i >= 0; i--) {
     const g = game.gifts[i];
     if (g.frozen > 0) continue;
-    if (dist(g.x, g.y - 6, h.x, h.y - 8) < 13 && game.carry < game.cap) {
+    const near = dist(g.x, g.y - 6, h.x, h.y - 8) < 13;
+    if (near && game.carry >= game.cap) {
+      if (game.bagFullT <= 0) { game.bagFullT = 4; msg('МЕШОК ПОЛОН — НЕСИ В ЁЛКУ!', 1.6); }
+    } else if (near) {
       game.gifts.splice(i, 1);
       game.carry++;
       game.totalGifts++;
