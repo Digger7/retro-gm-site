@@ -693,12 +693,10 @@ function aiUpdate(dt) {
     rv.armUp = false;
     return;
   }
-  if (ball.mode === 'net' || ball.mode === 'fly' && ball.flight && ball.flight.who === 'a') {
+  if (ball.mode === 'fly' && ball.flight && ball.flight.who === 'a') {
     /* бросил — идёт навязать подбор */
-    if (ball.mode === 'fly') {
-      moveTo(rv, GEO.rimX + (rv.x < GEO.rimX ? -17 : 17), GEO.rimY + 30, st.spd * 0.9, dt);
-      rv.armUp = R() < 0.3;
-    }
+    moveTo(rv, GEO.rimX + (rv.x < GEO.rimX ? -17 : 17), GEO.rimY + 30, st.spd * 0.9, dt);
+    rv.armUp = R() < 0.3;
     return;
   }
 
@@ -840,19 +838,11 @@ function updateBall(dt) {
       if (ball.trail[i].t > ball.trail[i].life) ball.trail.splice(i, 1);
     }
     if (u >= 1) {
-      if (f.make) {
-        ball.mode = 'net'; ball.netT = 0.4;
-        ball.x = GEO.rimX; ball.y = GEO.rimY; ball.z = 4;
-        scoreThrow(f);
-      } else missToRim(f);
+      /* режим «net» был недостижим: scoreThrow сразу переводит мяч
+         в «hold» (sideOut) или «dead» (endMatch) — убран */
+      if (f.make) scoreThrow(f);
+      else missToRim(f);
     }
-    return;
-  }
-  if (ball.mode === 'net') {
-    ball.netT -= dt;
-    ball.z = Math.max(-4, ball.z - 44 * dt);
-    ball.y += 20 * dt;
-    ball.spin += dt * 20;
     return;
   }
   if (ball.mode !== 'loose') return;

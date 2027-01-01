@@ -58,11 +58,12 @@ const FONT = {
   'Ч':'10001 10001 10001 01111 00001 00001 00001','Ш':'10101 10101 10101 10101 10101 10101 11111',
   'Щ':'10101 10101 10101 10101 10101 11111 00001','Ъ':'11100 01000 01110 01001 01001 01001 01110',
   'Ы':'10001 10001 11101 10011 10011 11101 10001','Ь':'10000 10000 11110 10001 10001 10001 11110',
-  'Э':'01110 10001 10001 01111 10001 10001 01110','Ю':'00001 01101 10011 10001 10011 01101 00001',
+  'Э':'01110 10001 10001 01111 10001 10001 01110','Ю':'10010 10101 10101 11101 10101 10101 10010',
   'Я':'01111 10001 10001 01111 00101 01001 10001',
   '«':'00000 01010 01000 00100 00100 01000 01010','»':'00000 01010 00010 00100 00100 00010 01010',
   '—':'00000 00000 00000 11111 11111 00000 00000','·':'00000 00000 00000 01100 01100 00000 00000',
   '×':'00000 10001 01010 00100 01010 10001 00000',
+  '>':'01000 00100 00010 00001 00010 00100 01000',
 };
 
 function text(str, x, y, col, scale, shadow) {
@@ -86,6 +87,18 @@ function textRaw(str, x, y, col, scale) {
 }
 function tw(str, scale) { return String(str).length * 6 * (scale || 1) - (scale || 1); }
 function textC(str, y, col, scale, shadow) { text(str, (W - tw(str, scale)) / 2, y, col, scale, shadow); }
+/* перенос по словам: строка не длиннее maxChars (иначе текст
+   центрируется и обрезается по краям экрана) */
+function wrapStr(str, maxChars) {
+  const lines = [];
+  let cur = '';
+  for (const w of String(str).split(' ')) {
+    if (cur && cur.length + 1 + w.length > maxChars) { lines.push(cur); cur = w; }
+    else cur = cur ? cur + ' ' + w : w;
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
 
 function box(x, y, w, h, fill, border) {
   cx.fillStyle = fill; cx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
@@ -447,7 +460,9 @@ function textCAt(str, x, y, col, scale, outline) {
 }
 
 function drawHint(g) {
-  if (g.hintT <= 0 || !g.hint) return;
+  /* подсказки — только во время боя: на финальных экранах они
+     просвечивают сквозь затемнение и мешают чтению */
+  if (g.state !== 'play' || g.hintT <= 0 || !g.hint) return;
   const a = Math.min(1, g.hintT * 2);
   cx.globalAlpha = a;
   const w = tw(g.hint, 1) + 10;
@@ -457,7 +472,7 @@ function drawHint(g) {
 }
 
 /* ── сцена боя целиком ──────────────────────────────────────── */
-function drawCourt(g) {
+function drawCourt(g, noHud) {
   const th = g.opp.theme;
   drawSky(th, g.t);
   drawStands(th, g.t);
@@ -487,8 +502,12 @@ function drawCourt(g) {
 
   drawFx(g);
   drawSnow(g.t, true);
-  drawHUD(g);
-  drawHint(g);
+  /* до матча (карточка VS) HUD бессмысленен: счёт 0:0 и ЖАР пустые,
+     а его строка счёта накладывается на заголовок карточки */
+  if (!noHud) {
+    drawHUD(g);
+    drawHint(g);
+  }
 
   /* свисток — белая вспышка сверху */
   if (g.whistleT > 0) {
@@ -518,10 +537,13 @@ function drawTitle(g) {
   cx.fillStyle = fl; cx.fillRect(0, GEO.y0, W, H - GEO.y0);
   drawHoopBack(g);
 
-  /* постановка: Дед Мороз ведёт мяч и «забивает» по кругу */
+  /* постановка: Дед Мороз ведёт мяч и «забивает» по кругу.
+    Действие — в правой колонке (стопы y=176, спрайт x ≥ 224): не
+    наезжает ни на меню (x ≤ 219), ни на слоган, ни на строки
+    турнита; мяч летит к кольцу позади логотипа. */
   const loop = g.t % 4.6;
-  const hx = loop < 1.2 ? 96 : loop < 1.9 ? lerp(96, 150, (loop - 1.2) / 0.7) : 150;
-  const hy = loop < 1.2 ? 214 : loop < 1.9 ? lerp(214, 96, (loop - 1.2) / 0.7) : 96;
+  const hx = loop < 1.2 ? 236 : loop < 1.9 ? lerp(236, 268, (loop - 1.2) / 0.7) : 268;
+  const hy = 176;
   const ch = { kind: 'ded', x: hx, y: hy, face: 1, anim: g.t * 9, moving: loop < 1.9 ? 1 : 0, scale: 1,
     charge: loop >= 1.2 && loop < 1.9 ? { t: loop - 1.2, power: clamp((loop - 1.2) / 0.5, 0, 1), need: 0.5, tol: 0.2, d: 40 } : null,
     shootPose: loop >= 1.9 ? Math.max(0, 1 - (loop - 1.9)) : 0, armUp: loop >= 1.9, stumble: 0, dashT: 0,
@@ -534,9 +556,11 @@ function drawTitle(g) {
   drawFighter(ch, g.t, false);
   drawHoopFront({ t: g.t, netT: loop > 2.5 && loop < 3 ? 0.4 : 0, hotT: 0, rimX: GEO.rimX, rimY: GEO.rimY });
   drawBall(fakeBall, false);
+  /* «В ДЫСКУ!» — в свободном правом столбце (x 222–316, y 104–117):
+    ниже слогана, выше меню и выше головы Деда — ни с чем не пересекается */
   if (loop > 2.4 && loop < 3.4) {
     cx.globalAlpha = Math.max(0, 1 - (loop - 2.4));
-    text('В ДЫСКУ!', GEO.rimX - 24, GEO.rimY + 26, '#8dffb0', 2);
+    text('В ДЫСКУ!', GEO.rimX + 62, GEO.rimY + 38, '#8dffb0', 2);
     cx.globalAlpha = 1;
   }
   drawSnow(g.t, true);
@@ -553,26 +577,26 @@ function drawTitle(g) {
   textC('ДЕДА МОРОЗА', 78, '#9fd8ff', 2, 'rgba(4,6,20,0.9)');
   textC('6 СОПЕРНИКОВ · 1 ПЛОЩАДКА · 1 КУБОК', 92, '#6f83b8', 1);
 
-  /* меню */
+  /* меню — ниже слогана и pop-текста «В ДЫСКУ!» */
   const items = ['ИГРАТЬ', 'КАК ИГРАТЬ'];
   for (let i = 0; i < 2; i++) {
     const sel = g.menu === i;
-    const yy = 108 + i * 18;
+    const yy = 118 + i * 18;
     if (sel && Math.floor(g.t * 2) % 2 === 0) text('>', W / 2 - tw(items[i], 2) / 2 - 12, yy, '#ffd94a', 2);
     textC(items[i], yy, sel ? '#ffd94a' : '#7e93c8', 2);
   }
-  if (Math.floor(g.t * 1.2) % 2 === 0) textC('ENTER / A — ВЫБОР', 152, '#54689c', 1);
+  if (Math.floor(g.t * 1.2) % 2 === 0) textC('ENTER / A — ВЫБОР', 158, '#54689c', 1);
 
-  /* соперники — «собери всех» */
-  const y0 = 178;
-  textC('ТУРНИР ДВОРА:', y0 - 11, '#8fa8d8', 1);
+  /* соперники — «собери всех»: имена под спрайтами, а не поверх голов */
+  const ry = 216;
+  textC('ТУРНИР ДВОРА:', 172, '#8fa8d8', 1);
   for (let i = 0; i < LV.OPPONENTS.length; i++) {
     const o = LV.OPPONENTS[i];
     const x = W / 2 - (LV.OPPONENTS.length * 44) / 2 + i * 44 + 22;
-    const mini = { kind: o.kind, x, y: y0 + 34, face: 1, anim: g.t * 3 + i, moving: 0, scale: 0.62,
+    const mini = { kind: o.kind, x, y: ry, face: 1, anim: g.t * 3 + i, moving: 0, scale: 0.62,
       charge: null, shootPose: 0, armUp: false, stumble: 0, dashT: 0, jukeImmT: 0, stealImmT: 0, celebrate: 0 };
     drawFighter(mini, g.t + i, false);
-    text(o.short, x - tw(o.short, 1) / 2, y0 + 2, '#5c74a8', 1);
+    text(o.short, x - tw(o.short, 1) / 2, ry + 6, '#5c74a8', 1);
   }
   /* рекорды + чемпион */
   text('РЕКОРД ' + g.best, 6, H - 10, '#ffd94a', 1);
@@ -583,36 +607,42 @@ function drawTitle(g) {
 /* ── карточка соперника ─────────────────────────────────────── */
 function statBar(x, y, label, v, col) {
   text(label, x, y, '#8fa8d8', 1);
-  const bx = x + 46;
-  box(bx - 1, y - 1, 42, 5, 'rgba(10,14,34,0.9)', 'rgba(120,150,220,0.4)');
-  cx.fillStyle = col; cx.fillRect(bx, y, clamp(v, 0, 1) * 40, 3);
+  /* колонка шкал правее самой длинной метки («ВОРОВАЛКА» = 53px),
+     но левее руки соперника (у медведя она доходит до x≈205) */
+  const bx = x + 58;
+  box(bx - 1, y - 1, 36, 5, 'rgba(10,14,34,0.9)', 'rgba(120,150,220,0.4)');
+  cx.fillStyle = col; cx.fillRect(bx, y, clamp(v, 0, 1) * 34, 3);
 }
 
 function drawVs(g) {
-  drawCourt(g);
+  drawCourt(g, true); /* без HUD: он просвечивал и лип к заголовку */
   cx.fillStyle = 'rgba(4,6,20,0.82)'; cx.fillRect(0, 0, W, H);
   const inU = Math.min(1, g.vsT * 3);
   textC('РАУНД ' + (g.level + 1) + ' ИЗ ' + LV.OPPONENTS.length, 14, '#8fa8d8', 1);
-  textC('ДЕД МОРОЗ', 30, '#9fd8ff', 2);
+  textC('ДЕД МОРОЗА', 30, '#9fd8ff', 2);
   textC(g.opp.name, H - 44, '#ff9db0', 2);
   textC('ДО ' + g.target + ' ОЧКОВ', H - 30, '#ffd94a', 1);
-  /* портреты въезжают с краёв */
-  const lx = lerp(-40, 84, inU), rx = lerp(W + 40, 226, inU);
-  const hero = { kind: 'ded', x: lx, y: 130, face: 1, anim: g.t * 4, moving: 0, scale: 1.5, charge: null,
+  /* портреты въезжают с краёв и стоят симметрично центру (160±76),
+     ниже заголовков: текст не накрывает героев, а шкалы статов
+     не липнут к рукам соперника (кисть медведя до x≈205 при rx=236) */
+  const lx = lerp(-40, 84, inU), rx = lerp(W + 40, 236, inU);
+  const hero = { kind: 'ded', x: lx, y: 168, face: 1, anim: g.t * 4, moving: 0, scale: 1.5, charge: null,
     shootPose: 0, armUp: false, stumble: 0, dashT: 0, jukeImmT: 0, stealImmT: 0, celebrate: 0 };
-  const rv = { kind: g.opp.kind, x: rx, y: 130, face: -1, anim: g.t * 4, moving: 0, scale: 1.5 * g.opp.stats.scale, charge: null,
+  const rv = { kind: g.opp.kind, x: rx, y: 168, face: -1, anim: g.t * 4, moving: 0, scale: 1.5 * g.opp.stats.scale, charge: null,
     shootPose: 0, armUp: false, stumble: 0, dashT: 0, jukeImmT: 0, stealImmT: 0, celebrate: 0 };
   drawFighter(hero, g.t, false);
   drawFighter(rv, g.t, false);
   if (Math.floor(g.t * 6) % 2 === 0 || inU >= 1) textC('VS', 74, '#ff5d5d', 4, 'rgba(4,6,20,0.9)');
-  /* характеристики соперника */
+  /* характеристики соперника — по центру между портретами:
+     старая правая колонка накрывала спрайт соперника
+     (у медведя голова доходит до y≈56 при x 202–250) */
   const st = g.opp.stats;
-  statBar(176, 58, 'НОГИ', (st.spd - 40) / 90, '#7ecbff');
-  statBar(176, 68, 'БРОСОК', st.acc, '#8dffb0');
-  statBar(176, 78, 'ТРЁХИ', st.three, '#ffd94a');
-  statBar(176, 88, 'ВОРОВАЛКА', st.steal, '#ff8d8d');
-  statBar(176, 98, 'ЩИТ', Math.max(st.reb, st.scale / 1.6), '#c8a0ff');
-  if (g.vsT > 0.8) textC('«' + g.opp.taunt + '»', 168, '#e8d8a8', 1);
+  statBar(110, 128, 'НОГИ', (st.spd - 40) / 90, '#7ecbff');
+  statBar(110, 139, 'БРОСОК', st.acc, '#8dffb0');
+  statBar(110, 150, 'ТРЁХИ', st.three, '#ffd94a');
+  statBar(110, 161, 'ВОРОВАЛКА', st.steal, '#ff8d8d');
+  statBar(110, 172, 'ЩИТ', Math.max(st.reb, st.scale / 1.6), '#c8a0ff');
+  if (g.vsT > 0.8) textC('«' + g.opp.taunt + '»', 186, '#e8d8a8', 1);
   if (g.vsT > 0.4 && Math.floor(g.t * 2) % 2 === 0) textC('ENTER — НА ПЛОЩАДКУ', H - 16, '#54689c', 1);
 }
 
@@ -647,7 +677,10 @@ function drawDefeat(g) {
     if (sel) text('>', W / 2 - tw(opt[i], 2) / 2 - 12, 150 + i * 16, '#ffd94a', 2);
     textC(opt[i], 150 + i * 16, sel ? '#ffd94a' : '#54689c', 2);
   }
-  textC('СОВЕТ: ' + g.opp.about.toUpperCase(), H - 26, '#8fa8d8', 1);
+  /* совет переносится на строки: одна длинная строка не влазила
+     в 320 px и обрезалась по краям */
+  const advice = wrapStr('СОВЕТ: ' + g.opp.about, Math.floor((W - 8) / 6));
+  for (let i = 0; i < advice.length && i < 3; i++) textC(advice[i], H - 34 + i * 8, '#8fa8d8', 1);
 }
 
 function drawCeremony(g) {
@@ -665,10 +698,11 @@ function drawCeremony(g) {
     rg.addColorStop(0, 'rgba(255,240,180,.22)'); rg.addColorStop(1, 'rgba(255,240,180,0)');
     cx.fillStyle = rg; cx.fillRect(x - 130, 30, 260, 210);
   }
-  /* соперники аплодируют в линию */
+  /* соперники аплодируют в линию — ниже заголовков «ЧЕМПИОН/СЕВЕРА»
+     (раньше головы, особенно у медведя, уходили под текст) */
   for (let i = 0; i < LV.OPPONENTS.length; i++) {
     const o = LV.OPPONENTS[i];
-    const cl = { kind: o.kind, x: 34 + i * 46, y: 96 + (i % 2) * 10, face: 1, anim: g.t * 5 + i, moving: 0,
+    const cl = { kind: o.kind, x: 34 + i * 46, y: 128 + (i % 2) * 6, face: 1, anim: g.t * 5 + i, moving: 0,
       scale: 0.66 * o.stats.scale, charge: null, shootPose: 0, armUp: Math.floor(g.t * 5 + i) % 2 === 0,
       stumble: 0, dashT: 0, jukeImmT: 0, stealImmT: 0, celebrate: 0 };
     drawFighter(cl, g.t + i, false);
